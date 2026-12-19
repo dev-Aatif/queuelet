@@ -28,7 +28,6 @@ import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
 import {
   computeQueueStats,
   formatElapsedCompact,
-  formatElapsedTimer,
   parsePartyNote,
 } from '@/lib/queue';
 import { playDeskCallBeep, playNewGuestPop, unlockAudio } from '@/lib/sound';
@@ -41,6 +40,7 @@ import { QRViewfinder } from '@/components/ui/QRViewfinder';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 import { AddGuestModal } from '@/components/dashboard/AddGuestModal';
 import { DemoGuideStrip } from '@/components/dashboard/DemoGuideStrip';
+import { ServingTimer } from '@/components/dashboard/ServingTimer';
 
 type ListTab = 'waiting' | 'served' | 'inactive';
 
@@ -85,7 +85,7 @@ export function DashboardClient({ slug }: { slug: string }) {
   }, [soundEnabled]);
 
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
 
@@ -883,7 +883,10 @@ export function DashboardClient({ slug }: { slug: string }) {
           {/* Left Column */}
           <div className="space-y-6">
             {/* Now Serving Faceplate */}
-            <section className="tactile-card overflow-hidden rounded-[6px] px-6 pb-4 pt-5">
+            <section
+              aria-live="polite"
+              className="tactile-card overflow-hidden rounded-[6px] px-6 pb-4 pt-5"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--border-accent)] bg-[var(--bg-accent-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
@@ -898,11 +901,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                 </div>
 
                 {/* Recessed LCD Timer Well */}
-                <span className="rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--text-ink)]">
-                  {nowServing?.called_at
-                    ? `SERVING ${formatElapsedTimer(nowServing.called_at, nowMs)}`
-                    : 'COUNTER READY'}
-                </span>
+                <ServingTimer calledAt={nowServing?.called_at ?? null} />
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-5">

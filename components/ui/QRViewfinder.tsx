@@ -1,9 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { memo } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 
-export function QRViewfinder({
+export const QRViewfinder = memo(function QRViewfinder({
   value,
   size = 180,
 }: {
@@ -36,4 +36,4 @@ export function QRViewfinder({
       </div>
     </div>
   );
-}
+});

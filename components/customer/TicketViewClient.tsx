@@ -110,7 +110,10 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
                 prevCalledAtRef.current !== upd.called_at;
 
               if (becameCalled || recalled) {
-                playCalledChime();
+                void playCalledChime();
+                if (recalled) {
+                  setAcknowledged(false);
+                }
               }
               prevStatusRef.current = upd.status;
               prevCalledAtRef.current = upd.called_at;
@@ -275,7 +278,10 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           </header>
 
           {/* Matte Anodized Charcoal + Indicator Green Ticket Card */}
-          <div className="mt-4 overflow-hidden rounded-[6px] border-[1.5px] border-[#2E7D4F] bg-[#1C1C1A] pt-7 pb-5 text-center shadow-[var(--shadow-float)]">
+          <div
+            aria-live="polite"
+            className="mt-4 overflow-hidden rounded-[6px] border-[1.5px] border-[#2E7D4F] bg-[#1C1C1A] pt-7 pb-5 text-center shadow-[var(--shadow-float)]"
+          >
             <div className="px-6">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#2E7D4F]/50 bg-[#2E7D4F]/20">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2E7D4F] text-white">
@@ -423,7 +429,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
 
           <div className="px-6">
             <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-paper)] rounded-[4px]">
-              <div className="p-3">
+              <div className="p-3" aria-live="polite">
                 <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
                   Position
                 </p>
