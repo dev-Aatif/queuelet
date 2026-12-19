@@ -10,7 +10,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const fallbackTitle = 'Join Live Queue | Queuelet';
   const fallbackDesc =
-    'Scan or tap to grab a live digital queue ticket — no app required.';
+    'Scan or tap to grab a live digital queue ticket, no app required.';
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -49,8 +49,8 @@ export async function generateMetadata({
       };
     }
 
-    const title = `${biz.name} — Join Live Queue | Queuelet`;
-    const description = `Skip the paper waitlist at ${biz.name} (${biz.category}). Scan or tap to grab a live digital ticket — no app required. Code: ${biz.join_code}.`;
+    const title = `${biz.name}, Join Live Queue | Queuelet`;
+    const description = `Skip the paper waitlist at ${biz.name} (${biz.category}). Scan or tap to grab a live digital ticket, no app required. Code: ${biz.join_code}.`;
 
     return {
       title,

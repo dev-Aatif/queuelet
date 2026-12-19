@@ -220,9 +220,21 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
-          Loading digital ticket...
+      <div className="min-h-screen flex flex-col items-center bg-[var(--bg-paper)] px-4 py-6">
+        <div className="flex w-full max-w-[400px] flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3.5">
+            <div className="skeleton-bar h-6 w-32" />
+            <div className="skeleton-bar h-6 w-14" />
+          </div>
+          <div className="tactile-card mt-4 space-y-5 rounded-[6px] p-6">
+            <div className="skeleton-bar mx-auto h-14 w-40" />
+            <div className="skeleton-bar mx-auto h-4 w-48" />
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="skeleton-bar h-20 w-full" />
+              <div className="skeleton-bar h-20 w-full" />
+            </div>
+            <div className="skeleton-bar h-2.5 w-full" />
+          </div>
         </div>
       </div>
     );
@@ -314,7 +326,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           <div className="mt-auto space-y-3 pt-8 text-center">
             {acknowledged ? (
               <div className="rounded-[4px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] py-3 text-[13px] font-semibold text-[var(--text-mint)]">
-                Staff notified — see you at the counter.
+                Staff notified, see you at the counter.
               </div>
             ) : (
               <button
@@ -487,7 +499,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
 
         {/* Recessed Notice */}
         <div className="mt-4 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-4 py-3 text-[12px] text-[var(--text-stone)]">
-          Keep this tab open — your screen flips automatically when it&apos;s your turn.
+          Keep this tab open, your screen flips automatically when it&apos;s your turn.
         </div>
 
         {/* Leave Queue */}

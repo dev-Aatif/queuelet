@@ -138,6 +138,34 @@
   border-top: 1px dashed var(--border-tactile);
 }
 
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--border-accent);
+  outline-offset: 2px;
+}
+
+.skeleton-bar {
+  background-color: var(--bg-inset);
+  border-radius: 3px;
+  animation: queuelet-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes queuelet-pulse {
+  0%, 100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

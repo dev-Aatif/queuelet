@@ -170,9 +170,24 @@ export function JoinQueueClient({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
-          Opening queue...
+      <div className="min-h-screen flex flex-col items-center bg-[var(--bg-paper)] px-4 py-6">
+        <div className="flex w-full max-w-[400px] flex-1 flex-col">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3.5">
+            <div className="skeleton-bar h-6 w-32" />
+            <div className="skeleton-bar h-6 w-16" />
+          </div>
+          <div className="mt-5 space-y-2">
+            <div className="skeleton-bar h-7 w-40" />
+            <div className="skeleton-bar h-4 w-60" />
+          </div>
+          <div className="tactile-card mt-5 h-16 rounded-[6px] p-4">
+            <div className="skeleton-bar h-full w-full" />
+          </div>
+          <div className="tactile-card mt-4 space-y-4 rounded-[6px] p-5">
+            <div className="skeleton-bar h-11 w-full" />
+            <div className="skeleton-bar h-11 w-full" />
+            <div className="skeleton-bar h-12 w-full" />
+          </div>
         </div>
       </div>
     );
@@ -225,7 +240,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
             Join the line
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-stone)]">
-            Instant browser ticket — zero downloads required.
+            Instant browser ticket, zero downloads required.
           </p>
         </div>
 

@@ -113,11 +113,24 @@ export function KioskClient({ slug }: { slug: string }) {
 
   const stats = useMemo(() => computeQueueStats(tickets), [tickets]);
 
-  if (loading || !business) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)] px-4">
+        <div className="tactile-card w-full max-w-[500px] overflow-hidden rounded-[8px] p-8">
+          <div className="skeleton-bar mx-auto h-5 w-32" />
+          <div className="skeleton-bar mx-auto mt-4 h-8 w-56" />
+          <div className="skeleton-bar mx-auto my-7 h-56 w-56" />
+          <div className="skeleton-bar mx-auto h-4 w-48" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!business) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
         <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
-          {loading ? 'Loading Counter Kiosk...' : 'Queue not found.'}
+          Queue not found.
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/ThemeProvider';
@@ -15,10 +15,23 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ['400', '500', '700'],
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ECEBE6' },
+    { media: '(prefers-color-scheme: dark)', color: '#141413' },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: 'Queuelet — Zero-Install Digital Queue',
+  title: 'Queuelet, Zero-Install Digital Queue',
   description:
-    'Precision digital queue for small businesses. Scan a QR code or enter a code—no app download required.',
+    'Precision digital queue for small businesses. Scan a QR code or enter a code, no app download required.',
+  openGraph: {
+    title: 'Queuelet, Zero-Install Digital Queue',
+    description:
+      'Precision digital queue for small businesses. Scan a QR code or enter a code, no app download required.',
+    type: 'website',
+  },
 };
 
 const themeInitScript = `

@@ -578,9 +578,33 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
-          Loading queue...
+      <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
+        <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
+          <div className="mx-auto flex max-w-[1360px] items-center justify-between">
+            <div className="skeleton-bar h-7 w-44" />
+            <div className="skeleton-bar h-8 w-52" />
+          </div>
+        </div>
+        <div className="mx-auto w-full max-w-[1360px] flex-1 space-y-6 px-5 py-6 sm:px-10">
+          <div className="tactile-card grid grid-cols-2 gap-4 rounded-[6px] p-5 lg:grid-cols-4">
+            <div className="skeleton-bar h-16" />
+            <div className="skeleton-bar h-16" />
+            <div className="skeleton-bar h-16" />
+            <div className="skeleton-bar h-16" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+            <div className="space-y-6">
+              <div className="tactile-card h-36 rounded-[6px] p-6">
+                <div className="skeleton-bar h-full w-full" />
+              </div>
+              <div className="tactile-card h-64 rounded-[6px] p-6">
+                <div className="skeleton-bar h-full w-full" />
+              </div>
+            </div>
+            <div className="tactile-card h-80 rounded-[6px] p-5">
+              <div className="skeleton-bar h-full w-full" />
+            </div>
+          </div>
         </div>
       </div>
     );
