@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   Pause,
   Play,
@@ -44,6 +45,7 @@ import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 import { AddGuestModal } from '@/components/dashboard/AddGuestModal';
 import { DemoGuideStrip } from '@/components/dashboard/DemoGuideStrip';
 import { ServingTimer } from '@/components/dashboard/ServingTimer';
+import { AccessKeyBanner } from '@/components/dashboard/AccessKeyBanner';
 
 type ListTab = 'waiting' | 'served' | 'inactive';
 
@@ -85,6 +87,7 @@ export function DashboardClient({
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [acknowledgedTicketId, setAcknowledgedTicketId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(true);
+  const [keyBannerOverride, setKeyBannerOverride] = useState<boolean | null>(null);
   const [unlockedPin, setUnlockedPin] = useState<string | null>(null);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -113,6 +116,22 @@ export function DashboardClient({
       }
     },
     () => null
+  );
+
+  const savedKeyAck = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem(`queuelet-key-saved:${slug}`);
+      } catch {
+        return null;
+      }
+    },
+    () => '1'
+  );
+
+  const showKeyBanner = Boolean(
+    business?.desk_pin && (keyBannerOverride ?? savedKeyAck !== '1')
   );
 
   const isLocked = Boolean(business?.desk_pin && (unlockedPin ?? savedPin) !== business.desk_pin);
@@ -726,6 +745,16 @@ export function DashboardClient({
     setPinError(null);
   }
 
+  function handleDismissKeyBanner() {
+    if (!business) return;
+    try {
+      localStorage.setItem(`queuelet-key-saved:${business.slug}`, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setKeyBannerOverride(false);
+  }
+
   if (isLocked) {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
@@ -914,6 +943,20 @@ export function DashboardClient({
                         <Eye className="h-3 w-3" />
                       )}
                     </button>
+                    {!showKeyBanner && (
+                      <>
+                        <span>·</span>
+                        <button
+                          type="button"
+                          onClick={() => setKeyBannerOverride(true)}
+                          title="Copy or download your counter code & PIN"
+                          className="inline-flex items-center gap-1 font-bold text-[var(--text-accent)] hover:underline cursor-pointer"
+                        >
+                          <KeyRound className="h-3 w-3" />
+                          <span>Save Key</span>
+                        </button>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -1008,6 +1051,17 @@ export function DashboardClient({
 
       {/* Main Workspace */}
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 sm:px-10">
+        {showKeyBanner && business.desk_pin && (
+          <AccessKeyBanner
+            businessName={business.name}
+            slug={business.slug}
+            joinCode={business.join_code}
+            deskPin={business.desk_pin}
+            origin={origin}
+            onDismiss={handleDismissKeyBanner}
+          />
+        )}
+
         {business.is_paused && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--border-amber)] bg-[var(--bg-amber-soft)] px-4 py-2.5 text-[var(--text-amber)]">
             <div className="flex items-center gap-2 text-[13px] font-medium">

@@ -470,6 +470,9 @@ export function OnboardingForm() {
                         placeholder="2480"
                         className="mt-1.5 h-10 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 text-center font-mono text-[15px] font-bold tracking-[0.25em] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
                       />
+                      <p className="mt-1 text-[11px] text-[var(--text-stone)]">
+                        Save this PIN to reopen your desk later.
+                      </p>
                     </div>
                   </div>
 
