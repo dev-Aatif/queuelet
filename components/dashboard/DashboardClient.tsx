@@ -11,6 +11,9 @@ import {
   Compass,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Lock,
   Pause,
   Play,
   Plus,
@@ -82,6 +85,10 @@ export function DashboardClient({
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [acknowledgedTicketId, setAcknowledgedTicketId] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(true);
+  const [unlockedPin, setUnlockedPin] = useState<string | null>(null);
+  const [pinEntry, setPinEntry] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [showPin, setShowPin] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
@@ -95,6 +102,20 @@ export function DashboardClient({
     () => window.location.origin,
     () => 'https://queuelet.app'
   );
+
+  const savedPin = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem(`queuelet-pin:${slug}`);
+      } catch {
+        return null;
+      }
+    },
+    () => null
+  );
+
+  const isLocked = Boolean(business?.desk_pin && (unlockedPin ?? savedPin) !== business.desk_pin);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -375,6 +396,7 @@ export function DashboardClient({
     if (soundEnabledRef.current) {
       void playDeskCallBeep();
     }
+    setAcknowledgedTicketId(null);
     setBusyAction(true);
     const nowIso = new Date().toISOString();
     try {
@@ -565,7 +587,7 @@ export function DashboardClient({
 
   // Keyboard shortcuts (Space, P, Q, N)
   useEffect(() => {
-    if (!business) return;
+    if (!business || isLocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -591,7 +613,7 @@ export function DashboardClient({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addModalOpen, business, handleCallNext, handleTogglePause, router]);
+  }, [addModalOpen, business, handleCallNext, handleTogglePause, isLocked, router]);
 
   if (loading) {
     return (
@@ -644,6 +666,114 @@ export function DashboardClient({
             Create a new queue →
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  function handleUnlockSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!business?.desk_pin) return;
+    const cleaned = pinEntry.trim();
+    if (cleaned !== business.desk_pin) {
+      setPinError('Incorrect 4-digit Counter PIN.');
+      return;
+    }
+    try {
+      localStorage.setItem(`queuelet-pin:${business.slug}`, cleaned);
+    } catch {
+      // Ignore storage errors
+    }
+    setPinError(null);
+    setPinEntry('');
+    setUnlockedPin(cleaned);
+  }
+
+  function handleLockCounter() {
+    if (!business) return;
+    try {
+      localStorage.removeItem(`queuelet-pin:${business.slug}`);
+    } catch {
+      // Ignore storage errors
+    }
+    setUnlockedPin('');
+    setPinEntry('');
+    setPinError(null);
+  }
+
+  if (isLocked) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
+        <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
+          <div className="mx-auto flex max-w-[1360px] items-center justify-between">
+            <Link href="/" className="inline-flex items-center gap-2.5">
+              <LogoMark size={28} />
+              <span className="font-display text-[17px] font-bold tracking-tight text-[var(--text-ink)]">
+                Queuelet
+              </span>
+            </Link>
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="flex flex-1 items-center justify-center px-4 py-10">
+          <div className="tactile-card w-full max-w-[400px] overflow-hidden rounded-[6px]">
+            <div className="h-2.5 w-full border-b border-[var(--border-hairline)] braun-grille opacity-70" />
+            <div className="p-6 sm:p-7">
+              <div className="flex items-center gap-2 text-[var(--text-accent)]">
+                <Lock className="h-4 w-4" />
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+                  Staff Desk Protected
+                </span>
+              </div>
+              <h1 className="mt-2 font-display text-[22px] font-bold text-[var(--text-ink)]">
+                {business.name}
+              </h1>
+              <p className="mt-1 text-[13px] text-[var(--text-stone)]">
+                Enter the 4-digit Counter PIN to manage this queue.
+              </p>
+
+              <form onSubmit={handleUnlockSubmit} className="mt-5 space-y-4">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoFocus
+                  maxLength={4}
+                  value={pinEntry}
+                  onChange={(e) => {
+                    setPinEntry(e.target.value.replace(/[^0-9]/g, '').slice(0, 4));
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder="••••"
+                  className="h-12 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-4 text-center font-mono text-[22px] font-bold tracking-[0.35em] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                />
+
+                {pinError && (
+                  <div className="rounded-[4px] border border-[var(--text-rose)]/30 bg-[var(--bg-rose-soft)] px-3 py-2 text-[12px] text-[var(--text-rose)]">
+                    {pinError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="tactile-accent h-11 w-full rounded-[4px] text-[13px] font-bold uppercase tracking-wide cursor-pointer"
+                >
+                  Unlock Counter Desk
+                </button>
+              </form>
+
+              <div className="mt-5 border-t border-[var(--border-hairline)] pt-4 text-center">
+                <Link
+                  href={`/j/${business.slug}`}
+                  className="font-mono text-[11px] font-semibold text-[var(--text-stone)] hover:text-[var(--text-accent)]"
+                >
+                  Looking to join the line as a guest? Open /j/{business.slug} →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <MadeInPakistanFooter />
       </div>
     );
   }
@@ -742,6 +872,24 @@ export function DashboardClient({
                     <Copy className="h-3 w-3 text-[var(--text-muted)]" />
                   )}
                 </button>
+                {business.desk_pin && (
+                  <>
+                    <span>·</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPin((prev) => !prev)}
+                      title={showPin ? 'Hide counter PIN' : 'Show counter PIN'}
+                      className="inline-flex items-center gap-1 font-bold text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                    >
+                      <span>PIN: {showPin ? business.desk_pin : '••••'}</span>
+                      {showPin ? (
+                        <EyeOff className="h-3 w-3" />
+                      ) : (
+                        <Eye className="h-3 w-3" />
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -759,6 +907,18 @@ export function DashboardClient({
             )}
 
             <ThemeToggle />
+
+            {business.desk_pin && (
+              <button
+                type="button"
+                onClick={handleLockCounter}
+                title="Lock counter desk"
+                aria-label="Lock counter desk"
+                className="tactile-btn inline-flex h-[32px] w-[32px] items-center justify-center rounded-[4px] text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+              >
+                <Lock className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               type="button"

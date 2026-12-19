@@ -19,6 +19,7 @@ export interface Business {
   ticket_prefix: string;
   next_ticket_number: number;
   is_paused: boolean;
+  desk_pin?: string | null;
   created_at: string;
 }
 
