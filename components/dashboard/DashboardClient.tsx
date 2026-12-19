@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, Copy, ExternalLink, Pause, Play, Plus, QrCode, X } from 'lucide-react';
@@ -24,60 +24,75 @@ export function DashboardClient({ slug }: { slug: string }) {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
-  const [origin, setOrigin] = useState('https://queuelet.app');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => 'https://queuelet.app'
+  );
+
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setOrigin(window.location.origin);
-    }
     const timer = setInterval(() => setNowMs(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
 
-  const loadData = useCallback(async () => {
-    if (!hasSupabaseEnv()) {
-      setError('Missing Supabase environment variables.');
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const supabase = getSupabaseClient();
-      const { data: biz, error: bizErr } = await supabase
-        .from('queuelet_businesses')
-        .select('*')
-        .eq('slug', slug)
-        .maybeSingle();
-
-      if (bizErr) throw bizErr;
-      if (!biz) {
-        setError(`Queue "${slug}" was not found.`);
-        setLoading(false);
+  useEffect(() => {
+    let cancelled = false;
+    async function run() {
+      await Promise.resolve();
+      if (!hasSupabaseEnv()) {
+        if (!cancelled) {
+          setError('Missing Supabase environment variables.');
+          setLoading(false);
+        }
         return;
       }
 
-      const typedBiz = biz as Business;
-      setBusiness(typedBiz);
+      try {
+        const supabase = getSupabaseClient();
+        const { data: biz, error: bizErr } = await supabase
+          .from('queuelet_businesses')
+          .select('*')
+          .eq('slug', slug)
+          .maybeSingle();
 
-      const { data: tix, error: tixErr } = await supabase
-        .from('queuelet_tickets')
-        .select('*')
-        .eq('business_id', typedBiz.id)
-        .order('ticket_number', { ascending: true });
+        if (bizErr) throw bizErr;
+        if (!biz) {
+          if (!cancelled) {
+            setError(`Queue "${slug}" was not found.`);
+            setLoading(false);
+          }
+          return;
+        }
 
-      if (tixErr) throw tixErr;
-      setTickets((tix as Ticket[]) ?? []);
-      setLoading(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load queue dashboard.');
-      setLoading(false);
+        const typedBiz = biz as Business;
+        if (!cancelled) setBusiness(typedBiz);
+
+        const { data: tix, error: tixErr } = await supabase
+          .from('queuelet_tickets')
+          .select('*')
+          .eq('business_id', typedBiz.id)
+          .order('ticket_number', { ascending: true });
+
+        if (tixErr) throw tixErr;
+        if (!cancelled) {
+          setTickets((tix as Ticket[]) ?? []);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load queue dashboard.');
+          setLoading(false);
+        }
+      }
     }
-  }, [slug]);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   // Realtime subscription to business & tickets
   useEffect(() => {
@@ -750,20 +765,22 @@ export function DashboardClient({ slug }: { slug: string }) {
         </div>
       </main>
 
-      <AddGuestModal
-        open={addModalOpen}
-        businessId={business.id}
-        ticketPrefix={business.ticket_prefix}
-        nextTicketNumber={business.next_ticket_number}
-        waitingCount={waitingTickets.length}
-        onClose={() => setAddModalOpen(false)}
-        onCreated={(created) => {
-          setTickets((prev) => {
-            if (prev.some((t) => t.id === created.id)) return prev;
-            return [...prev, created].sort((a, b) => a.ticket_number - b.ticket_number);
-          });
-        }}
-      />
+      {addModalOpen && (
+        <AddGuestModal
+          open={addModalOpen}
+          businessId={business.id}
+          ticketPrefix={business.ticket_prefix}
+          nextTicketNumber={business.next_ticket_number}
+          waitingCount={waitingTickets.length}
+          onClose={() => setAddModalOpen(false)}
+          onCreated={(created) => {
+            setTickets((prev) => {
+              if (prev.some((t) => t.id === created.id)) return prev;
+              return [...prev, created].sort((a, b) => a.ticket_number - b.ticket_number);
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

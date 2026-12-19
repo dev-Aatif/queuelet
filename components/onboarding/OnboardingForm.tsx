@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, LogOut, Sparkles } from 'lucide-react';
@@ -25,20 +25,24 @@ export function OnboardingForm() {
   const [ticketPrefix, setTicketPrefix] = useState<string>('A');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recentSlug, setRecentSlug] = useState<string | null>(null);
+
+  const recentSlug = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem('queuelet-recent-slug');
+      } catch {
+        return null;
+      }
+    },
+    () => null
+  );
 
   const [authOpen, setAuthOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const savedSlug = localStorage.getItem('queuelet-recent-slug');
-      if (savedSlug) setRecentSlug(savedSlug);
-    } catch {
-      // Ignore storage errors
-    }
-
     if (!hasSupabaseEnv()) return;
     const supabase = getSupabaseClient();
     supabase.auth.getUser().then(({ data }) => {

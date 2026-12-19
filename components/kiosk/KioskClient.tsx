@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Printer } from 'lucide-react';
@@ -18,44 +18,50 @@ export function KioskClient({ slug }: { slug: string }) {
   const [business, setBusiness] = useState<Business | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [origin, setOrigin] = useState('https://queuelet.app');
+
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => 'https://queuelet.app'
+  );
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setOrigin(window.location.origin);
-    }
-  }, []);
+    let cancelled = false;
+    async function run() {
+      await Promise.resolve();
+      if (!hasSupabaseEnv()) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      const supabase = getSupabaseClient();
+      const { data: biz } = await supabase
+        .from('queuelet_businesses')
+        .select('*')
+        .eq('slug', slug)
+        .maybeSingle();
 
-  const loadData = useCallback(async () => {
-    if (!hasSupabaseEnv()) {
-      setLoading(false);
-      return;
-    }
-    const supabase = getSupabaseClient();
-    const { data: biz } = await supabase
-      .from('queuelet_businesses')
-      .select('*')
-      .eq('slug', slug)
-      .maybeSingle();
+      if (!biz) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      const typedBiz = biz as Business;
+      if (!cancelled) setBusiness(typedBiz);
 
-    if (!biz) {
-      setLoading(false);
-      return;
+      const { data: tix } = await supabase
+        .from('queuelet_tickets')
+        .select('*')
+        .eq('business_id', typedBiz.id);
+      if (!cancelled) {
+        setTickets((tix as Ticket[]) ?? []);
+        setLoading(false);
+      }
     }
-    const typedBiz = biz as Business;
-    setBusiness(typedBiz);
 
-    const { data: tix } = await supabase
-      .from('queuelet_tickets')
-      .select('*')
-      .eq('business_id', typedBiz.id);
-    setTickets((tix as Ticket[]) ?? []);
-    setLoading(false);
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;

@@ -34,10 +34,6 @@ export function AddGuestModal({
 
   useEffect(() => {
     if (!open) return;
-    setName('');
-    setNote('');
-    setPhone('');
-    setError(null);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };

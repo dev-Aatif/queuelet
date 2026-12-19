@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
@@ -21,45 +21,54 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const prevStatusRef = useRef<string | null>(null);
 
-  const loadTicket = useCallback(async () => {
-    if (!hasSupabaseEnv()) {
-      setLoading(false);
-      return;
-    }
+  useEffect(() => {
+    let cancelled = false;
+    async function run() {
+      await Promise.resolve();
+      if (!hasSupabaseEnv()) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
 
-    const supabase = getSupabaseClient();
-    const { data: tix } = await supabase
-      .from('queuelet_tickets')
-      .select('*')
-      .eq('id', ticketId)
-      .maybeSingle();
-
-    if (!tix) {
-      setLoading(false);
-      return;
-    }
-
-    const typedTicket = tix as Ticket;
-    setTicket(typedTicket);
-    prevStatusRef.current = typedTicket.status;
-
-    const [{ data: biz }, { data: siblings }] = await Promise.all([
-      supabase.from('queuelet_businesses').select('*').eq('id', typedTicket.business_id).single(),
-      supabase
+      const supabase = getSupabaseClient();
+      const { data: tix } = await supabase
         .from('queuelet_tickets')
         .select('*')
-        .eq('business_id', typedTicket.business_id)
-        .order('ticket_number', { ascending: true }),
-    ]);
+        .eq('id', ticketId)
+        .maybeSingle();
 
-    if (biz) setBusiness(biz as Business);
-    if (siblings) setAllTickets(siblings as Ticket[]);
-    setLoading(false);
+      if (!tix) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+
+      const typedTicket = tix as Ticket;
+      if (!cancelled) {
+        setTicket(typedTicket);
+        prevStatusRef.current = typedTicket.status;
+      }
+
+      const [{ data: biz }, { data: siblings }] = await Promise.all([
+        supabase.from('queuelet_businesses').select('*').eq('id', typedTicket.business_id).single(),
+        supabase
+          .from('queuelet_tickets')
+          .select('*')
+          .eq('business_id', typedTicket.business_id)
+          .order('ticket_number', { ascending: true }),
+      ]);
+
+      if (!cancelled) {
+        if (biz) setBusiness(biz as Business);
+        if (siblings) setAllTickets(siblings as Ticket[]);
+        setLoading(false);
+      }
+    }
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [ticketId]);
-
-  useEffect(() => {
-    void loadTicket();
-  }, [loadTicket]);
 
   // Realtime subscription to business tickets
   useEffect(() => {

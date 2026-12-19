@@ -25,13 +25,9 @@ export function ManualJoinClient() {
 
   useEffect(() => {
     const clean = code.trim().toUpperCase();
-    if (clean.length < 2) {
-      setMatchedBiz(null);
-      setLookupState('idle');
+    if (clean.length < 2 || !hasSupabaseEnv()) {
       return;
     }
-
-    if (!hasSupabaseEnv()) return;
 
     const timer = setTimeout(async () => {
       setLookupState('searching');
@@ -156,7 +152,12 @@ export function ManualJoinClient() {
               autoFocus
               value={code}
               onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
+                const nextCode = e.target.value.toUpperCase();
+                setCode(nextCode);
+                if (nextCode.trim().length < 2) {
+                  setMatchedBiz(null);
+                  setLookupState('idle');
+                }
                 setError(null);
               }}
               placeholder="ROAST-CO"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
@@ -22,61 +22,71 @@ export function JoinQueueClient({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [existingTicketId, setExistingTicketId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    if (!hasSupabaseEnv()) {
-      setError('Missing Supabase environment variables.');
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const supabase = getSupabaseClient();
-      const { data: biz, error: bizErr } = await supabase
-        .from('queuelet_businesses')
-        .select('*')
-        .eq('slug', slug)
-        .maybeSingle();
-
-      if (bizErr) throw bizErr;
-      if (!biz) {
-        setError('This queue link does not exist.');
-        setLoading(false);
+  useEffect(() => {
+    let cancelled = false;
+    async function run() {
+      await Promise.resolve();
+      if (!hasSupabaseEnv()) {
+        if (!cancelled) {
+          setError('Missing Supabase environment variables.');
+          setLoading(false);
+        }
         return;
       }
 
-      const typedBiz = biz as Business;
-      setBusiness(typedBiz);
-
-      const { data: tix } = await supabase
-        .from('queuelet_tickets')
-        .select('*')
-        .eq('business_id', typedBiz.id);
-      const list = (tix as Ticket[]) ?? [];
-      setTickets(list);
-
-      // Check if guest already holds an active ticket on this device
       try {
-        const savedId = localStorage.getItem(`queuelet-active-ticket:${slug}`);
-        if (savedId) {
-          const match = list.find(
-            (t) => t.id === savedId && (t.status === 'waiting' || t.status === 'called')
-          );
-          if (match) setExistingTicketId(match.id);
+        const supabase = getSupabaseClient();
+        const { data: biz, error: bizErr } = await supabase
+          .from('queuelet_businesses')
+          .select('*')
+          .eq('slug', slug)
+          .maybeSingle();
+
+        if (bizErr) throw bizErr;
+        if (!biz) {
+          if (!cancelled) {
+            setError('This queue link does not exist.');
+            setLoading(false);
+          }
+          return;
         }
-      } catch {
-        // Ignore storage errors
+
+        const typedBiz = biz as Business;
+        if (!cancelled) setBusiness(typedBiz);
+
+        const { data: tix } = await supabase
+          .from('queuelet_tickets')
+          .select('*')
+          .eq('business_id', typedBiz.id);
+        const list = (tix as Ticket[]) ?? [];
+        if (!cancelled) setTickets(list);
+
+        try {
+          const savedId = localStorage.getItem(`queuelet-active-ticket:${slug}`);
+          if (savedId) {
+            const match = list.find(
+              (t) => t.id === savedId && (t.status === 'waiting' || t.status === 'called')
+            );
+            if (match && !cancelled) setExistingTicketId(match.id);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+
+        if (!cancelled) setLoading(false);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Unable to load queue.');
+          setLoading(false);
+        }
       }
-
-      setLoading(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load queue.');
-      setLoading(false);
     }
-  }, [slug]);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;
