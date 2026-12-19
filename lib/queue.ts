@@ -1,5 +1,46 @@
 import type { QueueStats, Ticket } from './types';
 
+export const PARTY_SIZE_OPTIONS = [
+  '1 person',
+  '2 people',
+  '3 people',
+  '4 people',
+  '5 people',
+  '6 people',
+  '7–8 people',
+  '9+ group',
+] as const;
+
+/**
+ * Formats a required party size selection with an optional extra note for storage.
+ */
+export function formatPartyNote(partySize: string, extraNote?: string): string {
+  const cleanParty = partySize.trim() || '1 person';
+  const cleanExtra = extraNote?.trim();
+  return cleanExtra ? `${cleanParty} · ${cleanExtra}` : cleanParty;
+}
+
+/**
+ * Extracts a structured party size label and optional note from a stored ticket note.
+ */
+export function parsePartyNote(rawNote: string | null): {
+  partyLabel: string | null;
+  extraNote: string | null;
+} {
+  if (!rawNote) return { partyLabel: null, extraNote: null };
+  const trimmed = rawNote.trim();
+  const match = trimmed.match(
+    /^(\d+(?:–\d+|\+)?\s+(?:person|people|group))(?:\s*·\s*(.*))?$/i
+  );
+  if (!match) {
+    return { partyLabel: null, extraNote: trimmed || null };
+  }
+  return {
+    partyLabel: match[1],
+    extraNote: match[2]?.trim() || null,
+  };
+}
+
 /**
  * Converts a business name into a URL-safe slug (e.g. "Chai Khana" -> "chai-khana").
  */

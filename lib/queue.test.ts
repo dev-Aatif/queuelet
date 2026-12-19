@@ -4,7 +4,9 @@ import {
   computeQueueStats,
   computeRollingEtaMinutes,
   formatElapsedTimer,
+  formatPartyNote,
   formatTicketCode,
+  parsePartyNote,
   slugifyBusinessName,
   toJoinCode,
 } from './queue.ts';
@@ -95,4 +97,30 @@ test('computeQueueStats tracks longest wait, peak wait, and skipped/left counts'
   assert.equal(stats.skippedOrLeftCount, 1);
   assert.equal(stats.peakWaitMinutes, 12);
   assert.equal(stats.longestWaitingMinutes, 14);
+});
+
+test('formatPartyNote and parsePartyNote handle party size and optional notes cleanly', () => {
+  assert.equal(formatPartyNote('1 person'), '1 person');
+  assert.equal(formatPartyNote('4 people', 'Karak Chai'), '4 people · Karak Chai');
+
+  assert.deepEqual(parsePartyNote('4 people · Karak Chai'), {
+    partyLabel: '4 people',
+    extraNote: 'Karak Chai',
+  });
+  assert.deepEqual(parsePartyNote('2 people'), {
+    partyLabel: '2 people',
+    extraNote: null,
+  });
+  assert.deepEqual(parsePartyNote('9+ group · Corner booth'), {
+    partyLabel: '9+ group',
+    extraNote: 'Corner booth',
+  });
+  assert.deepEqual(parsePartyNote('Window seat'), {
+    partyLabel: null,
+    extraNote: 'Window seat',
+  });
+  assert.deepEqual(parsePartyNote(null), {
+    partyLabel: null,
+    extraNote: null,
+  });
 });
