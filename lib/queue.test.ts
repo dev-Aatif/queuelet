@@ -100,16 +100,25 @@ test('computeQueueStats tracks longest wait, peak wait, and skipped/left counts'
 });
 
 test('formatPartyNote and parsePartyNote handle party size and optional notes cleanly', () => {
-  assert.equal(formatPartyNote('1 person'), '1 person');
-  assert.equal(formatPartyNote('4 people', 'Karak Chai'), '4 people · Karak Chai');
+  assert.equal(formatPartyNote('Solo (1)'), 'Solo (1)');
+  assert.equal(formatPartyNote('3-5 people', 'Karak Chai'), '3-5 people · Karak Chai');
+  assert.equal(formatPartyNote('12 people', 'Family dinner'), '12 people · Family dinner');
 
-  assert.deepEqual(parsePartyNote('4 people · Karak Chai'), {
-    partyLabel: '4 people',
+  assert.deepEqual(parsePartyNote('Solo (1)'), {
+    partyLabel: 'Solo (1)',
+    extraNote: null,
+  });
+  assert.deepEqual(parsePartyNote('3-5 people · Karak Chai'), {
+    partyLabel: '3-5 people',
     extraNote: 'Karak Chai',
   });
-  assert.deepEqual(parsePartyNote('2 people'), {
-    partyLabel: '2 people',
+  assert.deepEqual(parsePartyNote('6-8 people'), {
+    partyLabel: '6-8 people',
     extraNote: null,
+  });
+  assert.deepEqual(parsePartyNote('12 people · Family dinner'), {
+    partyLabel: '12 people',
+    extraNote: 'Family dinner',
   });
   assert.deepEqual(parsePartyNote('9+ group · Corner booth'), {
     partyLabel: '9+ group',

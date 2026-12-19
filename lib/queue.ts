@@ -1,21 +1,17 @@
 import type { QueueStats, Ticket } from './types';
 
 export const PARTY_SIZE_OPTIONS = [
-  '1 person',
+  'Solo (1)',
   '2 people',
-  '3 people',
-  '4 people',
-  '5 people',
-  '6 people',
-  '7–8 people',
-  '9+ group',
+  '3-5 people',
+  '6-8 people',
 ] as const;
 
 /**
  * Formats a required party size selection with an optional extra note for storage.
  */
 export function formatPartyNote(partySize: string, extraNote?: string): string {
-  const cleanParty = partySize.trim() || '1 person';
+  const cleanParty = partySize.trim() || 'Solo (1)';
   const cleanExtra = extraNote?.trim();
   return cleanExtra ? `${cleanParty} · ${cleanExtra}` : cleanParty;
 }
@@ -30,7 +26,7 @@ export function parsePartyNote(rawNote: string | null): {
   if (!rawNote) return { partyLabel: null, extraNote: null };
   const trimmed = rawNote.trim();
   const match = trimmed.match(
-    /^(\d+(?:–\d+|\+)?\s+(?:person|people|group))(?:\s*·\s*(.*))?$/i
+    /^(Solo\s*\(1\)|\d+(?:[-–]\d+|\+)?\s+(?:person|people|group))(?:\s*·\s*(.*))?$/i
   );
   if (!match) {
     return { partyLabel: null, extraNote: trimmed || null };

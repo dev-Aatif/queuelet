@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Users } from 'lucide-react';
+import { Check, ChevronDown, Hash, Users } from 'lucide-react';
 import { PARTY_SIZE_OPTIONS } from '@/lib/queue';
 
 interface PartySizeSelectProps {
@@ -17,11 +17,21 @@ export function PartySizeSelect({
   onChange,
   options = PARTY_SIZE_OPTIONS,
 }: PartySizeSelectProps) {
+  const isPreset = options.includes(value);
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() =>
-    Math.max(0, options.indexOf(value))
-  );
+  const [customMode, setCustomMode] = useState(!isPreset);
+  const [customCount, setCustomCount] = useState(() => {
+    const match = value.match(/^(\d+)\s+people$/i);
+    return match ? match[1] : '';
+  });
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const idx = options.indexOf(value);
+    return idx >= 0 ? idx : options.length;
+  });
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
+  const totalMenuItems = options.length + 1;
 
   useEffect(() => {
     if (!open) return;
@@ -33,22 +43,38 @@ export function PartySizeSelect({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.tagName === 'INPUT') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setOpen(false);
+        }
+        return;
+      }
+
       if (e.key === 'Escape') {
         e.preventDefault();
         setOpen(false);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIndex((prev) => (prev + 1) % options.length);
+        setActiveIndex((prev) => (prev + 1) % totalMenuItems);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIndex((prev) => (prev - 1 + options.length) % options.length);
+        setActiveIndex((prev) => (prev - 1 + totalMenuItems) % totalMenuItems);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        const chosen = options[activeIndex];
-        if (chosen) {
-          onChange(chosen);
+        if (activeIndex < options.length) {
+          const chosen = options[activeIndex];
+          if (chosen) {
+            setCustomMode(false);
+            onChange(chosen);
+          }
+          setOpen(false);
+        } else {
+          setCustomMode(true);
+          setOpen(false);
+          setTimeout(() => customInputRef.current?.focus(), 0);
         }
-        setOpen(false);
       }
     };
 
@@ -58,14 +84,36 @@ export function PartySizeSelect({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [activeIndex, onChange, open, options]);
+  }, [activeIndex, onChange, open, options, totalMenuItems]);
 
   function handleTriggerClick() {
     if (!open) {
       const idx = options.indexOf(value);
-      setActiveIndex(idx >= 0 ? idx : 0);
+      setActiveIndex(idx >= 0 ? idx : options.length);
     }
     setOpen((prev) => !prev);
+  }
+
+  function handleSelectPreset(opt: string) {
+    setCustomMode(false);
+    setCustomCount('');
+    onChange(opt);
+    setOpen(false);
+  }
+
+  function handleEnableCustom() {
+    setCustomMode(true);
+    setOpen(false);
+    setTimeout(() => customInputRef.current?.focus(), 0);
+  }
+
+  function handleCustomInputChange(raw: string) {
+    const digitsOnly = raw.replace(/[^0-9]/g, '').slice(0, 2);
+    setCustomCount(digitsOnly);
+    const parsed = Number.parseInt(digitsOnly, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      onChange(parsed === 1 ? options[0] : `${parsed} people`);
+    }
   }
 
   return (
@@ -97,10 +145,10 @@ export function PartySizeSelect({
         <ul
           role="listbox"
           aria-labelledby={id}
-          className="absolute z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-card)] py-1 shadow-[var(--shadow-float)]"
+          className="absolute z-50 mt-1.5 max-h-64 w-full overflow-y-auto rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-card)] py-1 shadow-[var(--shadow-float)]"
         >
           {options.map((opt, idx) => {
-            const selected = opt === value;
+            const selected = opt === value && !customMode;
             const highlighted = idx === activeIndex;
             return (
               <li
@@ -108,10 +156,7 @@ export function PartySizeSelect({
                 role="option"
                 aria-selected={selected}
                 onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => {
-                  onChange(opt);
-                  setOpen(false);
-                }}
+                onClick={() => handleSelectPreset(opt)}
                 className={`flex items-center justify-between px-3 py-2 text-[13px] transition cursor-pointer ${
                   selected
                     ? 'bg-[var(--bg-accent-soft)] font-semibold text-[var(--text-ink)]'
@@ -132,7 +177,45 @@ export function PartySizeSelect({
               </li>
             );
           })}
+
+          <li
+            role="option"
+            aria-selected={customMode || !isPreset}
+            onMouseEnter={() => setActiveIndex(options.length)}
+            onClick={handleEnableCustom}
+            className={`mt-1 flex items-center justify-between border-t border-[var(--border-hairline)] px-3 py-2 text-[13px] transition cursor-pointer ${
+              customMode || !isPreset
+                ? 'bg-[var(--bg-accent-soft)] font-semibold text-[var(--text-ink)]'
+                : activeIndex === options.length
+                ? 'bg-[var(--bg-inset)] text-[var(--text-ink)]'
+                : 'text-[var(--text-accent)] hover:bg-[var(--bg-inset)]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Hash className="h-3.5 w-3.5 text-[var(--text-accent)]" />
+              <span>Custom number...</span>
+            </span>
+            {(customMode || !isPreset) && (
+              <Check className="h-3.5 w-3.5 text-[var(--text-accent)]" />
+            )}
+          </li>
         </ul>
+      )}
+
+      {(customMode || !isPreset) && (
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            ref={customInputRef}
+            type="number"
+            min={1}
+            max={99}
+            inputMode="numeric"
+            value={customCount}
+            onChange={(e) => handleCustomInputChange(e.target.value)}
+            placeholder="Exact guests (e.g. 12)"
+            className="h-9 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 font-mono text-[13px] font-medium text-[var(--text-ink)] placeholder:font-sans placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+          />
+        </div>
       )}
     </div>
   );

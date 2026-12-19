@@ -115,7 +115,7 @@ export function AddGuestModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[1fr_150px]">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[1fr_175px]">
             <div>
               <label
                 htmlFor="walkin-name"

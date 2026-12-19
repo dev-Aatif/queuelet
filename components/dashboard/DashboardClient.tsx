@@ -503,9 +503,9 @@ export function DashboardClient({ slug }: { slug: string }) {
     try {
       const supabase = getSupabaseClient();
       const samples = [
-        { p_customer_name: 'Bilal Ahmed', p_note: '4 people · Karak Chai', p_source: 'qr' as const },
+        { p_customer_name: 'Bilal Ahmed', p_note: '3-5 people · Karak Chai', p_source: 'qr' as const },
         { p_customer_name: 'Ayesha Siddiqui', p_note: '2 people · Window table', p_source: 'manual' as const },
-        { p_customer_name: 'Hamza Tariq', p_note: '1 person', p_source: 'walk-in' as const },
+        { p_customer_name: 'Hamza Tariq', p_note: 'Solo (1)', p_source: 'walk-in' as const },
       ];
       const inserted: Ticket[] = [];
       for (const sample of samples) {
