@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChevronDown } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
-import { computeQueueStats } from '@/lib/queue';
+import { computeQueueStats, formatPartyNote, PARTY_SIZE_OPTIONS } from '@/lib/queue';
 import { unlockAudio } from '@/lib/sound';
 import type { Business, Ticket } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
@@ -18,6 +19,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
+  const [partySize, setPartySize] = useState<string>(PARTY_SIZE_OPTIONS[0]);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,7 +149,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
       const { data, error: rpcErr } = await supabase.rpc('create_queuelet_ticket', {
         p_business_id: business.id,
         p_customer_name: cleanName,
-        p_note: note.trim() || null,
+        p_note: formatPartyNote(partySize, note),
         p_phone: null,
         p_source: 'qr',
       });
@@ -169,7 +171,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-2xl px-6 py-4 font-mono text-[13px] text-[var(--text-stone)]">
+        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
           Opening queue...
         </div>
       </div>
@@ -179,16 +181,16 @@ export function JoinQueueClient({ slug }: { slug: string }) {
   if (!business) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-paper)] px-4">
-        <div className="tactile-card w-full max-w-[390px] rounded-[20px] p-6 text-center">
-          <h1 className="font-display text-[22px] font-bold text-[var(--text-ink)]">
+        <div className="tactile-card w-full max-w-[390px] rounded-[6px] p-6 text-center">
+          <h1 className="font-display text-[20px] font-bold text-[var(--text-ink)]">
             Queue not found
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--text-stone)]">
+          <p className="mt-2 text-[13px] text-[var(--text-stone)]">
             {error ?? 'Check the QR link or enter a shop code manually.'}
           </p>
           <Link
             href="/join"
-            className="tactile-accent mt-5 inline-flex w-full items-center justify-center rounded-[12px] py-3 text-[14px] font-bold"
+            className="tactile-accent mt-5 inline-flex w-full items-center justify-center rounded-[4px] py-3 text-[13px] font-bold uppercase tracking-wide"
           >
             Enter shop code manually →
           </Link>
@@ -200,11 +202,11 @@ export function JoinQueueClient({ slug }: { slug: string }) {
   return (
     <div className="min-h-screen flex flex-col items-center bg-[var(--bg-paper)] px-4 py-6">
       <div className="flex w-full max-w-[400px] flex-1 flex-col">
-        {/* Mobile Top Bar */}
-        <header className="flex items-center justify-between gap-2 pb-4">
+        {/* Precision Top Bar */}
+        <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3.5">
           <div className="flex items-center gap-2">
             <LogoMark size={24} />
-            <span className="font-display text-[15px] font-bold text-[var(--text-ink)] truncate max-w-[175px]">
+            <span className="max-w-[175px] truncate font-display text-[15px] font-bold text-[var(--text-ink)]">
               {business.name}
             </span>
           </div>
@@ -218,12 +220,12 @@ export function JoinQueueClient({ slug }: { slug: string }) {
         </header>
 
         {/* Heading */}
-        <div className="mt-1">
-          <h1 className="font-display text-[32px] font-bold leading-tight text-[var(--text-ink)]">
-            Skip the line.
+        <div className="mt-5">
+          <h1 className="font-display text-[28px] font-bold leading-tight tracking-tight text-[var(--text-ink)]">
+            Join the line
           </h1>
-          <p className="mt-1.5 text-[14px] text-[var(--text-stone)]">
-            Grab a live digital ticket right in your browser — zero downloads.
+          <p className="mt-1 text-[13px] text-[var(--text-stone)]">
+            Instant browser ticket — zero downloads required.
           </p>
         </div>
 
@@ -231,97 +233,126 @@ export function JoinQueueClient({ slug }: { slug: string }) {
         {existingTicketId && (
           <Link
             href={`/t/${existingTicketId}`}
-            className="mt-4 flex items-center justify-between rounded-[12px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] px-4 py-3 text-[13px] font-semibold text-[var(--text-mint)]"
+            className="mt-4 flex items-center justify-between rounded-[4px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-mint)]"
           >
-            <span>You already have an active ticket</span>
-            <span className="font-mono text-[12px] font-bold">Open →</span>
+            <span>Active ticket found</span>
+            <span className="font-mono text-[11px] font-bold uppercase">Open →</span>
           </Link>
         )}
 
-        {/* 2-Column Mono Telemetry Strip */}
-        <div className="tactile-card mt-4 grid grid-cols-2 rounded-[12px] px-4 py-3.5">
-          <div className="pr-3">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              AHEAD OF YOU
+        {/* Hairline 2-Column Telemetry Strip */}
+        <div className="tactile-card mt-4 grid grid-cols-2 divide-x divide-[var(--border-hairline)] rounded-[6px]">
+          <div className="px-4 py-3">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Ahead of You
             </p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[var(--text-ink)]">
+            <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[var(--text-ink)]">
               {String(stats.waitingCount).padStart(2, '0')} guests
             </p>
           </div>
-          <div className="border-l border-[var(--border-hairline)] pl-4">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              EST. WAIT
+          <div className="px-4 py-3">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Est. Wait
             </p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[var(--text-ink)]">
+            <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[var(--text-ink)]">
               ~{stats.estTotalWaitMinutes} min
             </p>
           </div>
         </div>
 
-        {/* Join Form Card */}
-        <div className="tactile-card mt-4 rounded-[16px] p-5">
-          {business.is_paused ? (
-            <div className="py-4 text-center">
-              <p className="font-display text-[18px] font-bold text-[var(--text-ink)]">
-                Queue is paused
-              </p>
-              <p className="mt-1.5 text-[13px] text-[var(--text-stone)]">
-                {business.name} has temporarily paused new check-ins. This page will unlock automatically once they resume.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="customer-name"
-                  className="block text-[13px] font-semibold text-[var(--text-ink)]"
-                >
-                  Your name
-                </label>
-                <input
-                  id="customer-name"
-                  type="text"
-                  required
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Bilal Ahmed"
-                  className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
-                />
-              </div>
+        {/* Join Form Faceplate */}
+        <div className="tactile-card mt-4 overflow-hidden rounded-[6px]">
+          <div className="h-2 w-full border-b border-[var(--border-hairline)] braun-grille opacity-70" />
 
-              <div>
-                <label
-                  htmlFor="customer-note"
-                  className="block text-[13px] font-semibold text-[var(--text-ink)]"
-                >
-                  Quick note (optional)
-                </label>
-                <input
-                  id="customer-note"
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Family of 4, Karak Chai"
-                  className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
-                />
+          <div className="p-5">
+            {business.is_paused ? (
+              <div className="py-4 text-center">
+                <p className="font-display text-[17px] font-bold text-[var(--text-ink)]">
+                  Queue is paused
+                </p>
+                <p className="mt-1.5 text-[13px] text-[var(--text-stone)]">
+                  {business.name} has temporarily paused check-ins. This page updates automatically when reopened.
+                </p>
               </div>
-
-              {error && (
-                <div className="rounded-[10px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
-                  {error}
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="customer-name"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+                  >
+                    Your name
+                  </label>
+                  <input
+                    id="customer-name"
+                    type="text"
+                    required
+                    autoFocus
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Bilal Ahmed"
+                    className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                  />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="tactile-accent h-[52px] w-full rounded-[12px] text-[15px] font-bold disabled:opacity-60 cursor-pointer"
-              >
-                {submitting ? 'Issuing ticket...' : 'Grab My Ticket →'}
-              </button>
-            </form>
-          )}
+                <div>
+                  <label
+                    htmlFor="customer-party"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+                  >
+                    Party size
+                  </label>
+                  <div className="relative mt-1.5">
+                    <select
+                      id="customer-party"
+                      required
+                      value={partySize}
+                      onChange={(e) => setPartySize(e.target.value)}
+                      className="h-11 w-full appearance-none rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] pl-3.5 pr-9 text-[15px] font-medium text-[var(--text-ink)] focus:border-[var(--border-accent)] focus:outline-none cursor-pointer"
+                    >
+                      {PARTY_SIZE_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--text-stone)]" />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="customer-note"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+                  >
+                    Note (optional)
+                  </label>
+                  <input
+                    id="customer-note"
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="e.g. Karak Chai, window seat"
+                    className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                  />
+                </div>
+
+                {error && (
+                  <div className="rounded-[4px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="tactile-accent h-12 w-full rounded-[4px] text-[14px] font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
+                >
+                  {submitting ? 'Issuing ticket...' : 'Grab My Ticket →'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
 
         <div className="mt-auto">

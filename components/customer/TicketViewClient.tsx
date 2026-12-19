@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
-import { computeRollingEtaMinutes } from '@/lib/queue';
+import { computeRollingEtaMinutes, parsePartyNote } from '@/lib/queue';
 import { playCalledChime, unlockAudio } from '@/lib/sound';
 import type { Business, Ticket } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
@@ -73,7 +73,6 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
     };
   }, [ticketId]);
 
-  // Realtime subscription to business tickets
   useEffect(() => {
     if (!ticket?.business_id || !hasSupabaseEnv()) return;
 
@@ -155,7 +154,6 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
     [allTickets, position]
   );
 
-  // 5-segment progress calculation
   const totalCohort = Math.max(1, waitingAheadCount + servedAheadCount + 1);
   const progressRatio =
     waitingAheadCount === 0 ? 0.85 : Math.min(0.95, servedAheadCount / totalCohort);
@@ -187,8 +185,8 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-2xl px-6 py-4 font-mono text-[13px] text-[var(--text-stone)]">
-          Loading your digital ticket...
+        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
+          Loading digital ticket...
         </div>
       </div>
     );
@@ -197,16 +195,16 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   if (!ticket || !business) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-paper)] px-4">
-        <div className="tactile-card w-full max-w-[390px] rounded-[20px] p-6 text-center">
-          <h1 className="font-display text-[22px] font-bold text-[var(--text-ink)]">
+        <div className="tactile-card w-full max-w-[390px] rounded-[6px] p-6 text-center">
+          <h1 className="font-display text-[20px] font-bold text-[var(--text-ink)]">
             Ticket not found
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--text-stone)]">
+          <p className="mt-2 text-[13px] text-[var(--text-stone)]">
             This ticket may have been removed or expired.
           </p>
           <Link
             href="/join"
-            className="tactile-accent mt-5 inline-flex w-full items-center justify-center rounded-[12px] py-3 text-[14px] font-bold"
+            className="tactile-accent mt-5 inline-flex w-full items-center justify-center rounded-[4px] py-3 text-[13px] font-bold uppercase tracking-wide"
           >
             Join a queue with code →
           </Link>
@@ -214,6 +212,13 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
       </div>
     );
   }
+
+  const parsedNote = parsePartyNote(ticket.note);
+  const subtitleParts = [
+    ticket.customer_name,
+    parsedNote.partyLabel,
+    parsedNote.extraNote,
+  ].filter(Boolean);
 
   // SCREEN 05: Called State ("Your Turn!")
   if (ticket.status === 'called') {
@@ -223,10 +228,10 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
         onClick={() => unlockAudio()}
       >
         <div className="flex w-full max-w-[400px] flex-1 flex-col">
-          <header className="flex items-center justify-between gap-2 pb-4">
+          <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3.5">
             <div className="flex items-center gap-2">
               <LogoMark size={24} />
-              <span className="font-display text-[15px] font-bold text-[var(--text-ink)] truncate max-w-[165px]">
+              <span className="max-w-[165px] truncate font-display text-[15px] font-bold text-[var(--text-ink)]">
                 {business.name}
               </span>
             </div>
@@ -236,24 +241,24 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             </div>
           </header>
 
-          {/* Inverted Espresso-Dark + Signal Mint Ticket Card */}
-          <div className="mt-2 overflow-hidden rounded-[20px] border-[1.5px] border-[#16A34A] bg-[#181715] pt-8 pb-5 text-center shadow-[0_14px_32px_-8px_rgba(22,163,74,0.22)]">
+          {/* Matte Anodized Charcoal + Indicator Green Ticket Card */}
+          <div className="mt-4 overflow-hidden rounded-[6px] border-[1.5px] border-[#2E7D4F] bg-[#1C1C1A] pt-7 pb-5 text-center shadow-[var(--shadow-float)]">
             <div className="px-6">
-              <div className="mx-auto flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[#16A34A]/20">
-                <div className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#16A34A] text-white">
-                  <Check className="h-7 w-7 stroke-[2.8]" />
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#2E7D4F]/50 bg-[#2E7D4F]/20">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2E7D4F] text-white">
+                  <Check className="h-6 w-6 stroke-[2.8]" />
                 </div>
               </div>
 
-              <p className="mt-4 font-mono text-[12px] font-bold tracking-[0.12em] text-[#4ADE80]">
-                ● IT&apos;S YOUR TURN
+              <p className="mt-4 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#5EC288]">
+                ● It&apos;s Your Turn
               </p>
 
-              <p className="mt-2 font-mono text-[56px] font-bold leading-none text-[#FDFCFA]">
+              <p className="mt-2 font-mono text-[54px] font-bold leading-none tabular-nums text-[#F7F6F2]">
                 {ticket.ticket_code}
               </p>
 
-              <h1 className="mt-3 font-display text-[22px] font-bold text-[#FDFCFA]">
+              <h1 className="mt-3 font-display text-[22px] font-bold text-[#F7F6F2]">
                 Head to the Counter
               </h1>
             </div>
@@ -262,27 +267,27 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
               <TicketTearLine darkCard mintBorder />
             </div>
 
-            <p className="px-6 font-mono text-[11px] font-medium text-[#A8A29A]">
-              {ticket.customer_name.toUpperCase()} · CALLED JUST NOW
+            <p className="px-6 font-mono text-[11px] font-medium uppercase tracking-wider text-[#A19F98]">
+              {subtitleParts.join(' · ')}
             </p>
           </div>
 
           <div className="mt-auto space-y-3 pt-8 text-center">
             {acknowledged ? (
-              <div className="rounded-[12px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] py-3.5 text-[14px] font-semibold text-[var(--text-mint)]">
-                Awesome — staff is waiting at the counter!
+              <div className="rounded-[4px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] py-3 text-[13px] font-semibold text-[var(--text-mint)]">
+                Staff notified — see you at the counter.
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setAcknowledged(true)}
-                className="tactile-mint h-[52px] w-full rounded-[12px] text-[15px] font-bold cursor-pointer"
+                className="tactile-mint h-12 w-full rounded-[4px] text-[14px] font-bold uppercase tracking-wide cursor-pointer"
               >
                 I&apos;m heading over →
               </button>
             )}
-            <p className="text-[13px] font-medium text-[var(--text-stone)]">
-              Show <span className="font-mono font-bold">{ticket.ticket_code}</span> at pickup
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-stone)]">
+              Show <span className="font-bold text-[var(--text-ink)]">{ticket.ticket_code}</span> at pickup
             </p>
             <MadeInPakistanFooter compact />
           </div>
@@ -295,21 +300,21 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   if (ticket.status === 'served' || ticket.status === 'skipped' || ticket.status === 'left') {
     const title =
       ticket.status === 'served'
-        ? 'Thanks for visiting!'
+        ? 'Thanks for visiting'
         : ticket.status === 'skipped'
-        ? 'Your ticket was skipped'
-        : 'You left the queue';
+        ? 'Ticket skipped'
+        : 'You left the line';
     const desc =
       ticket.status === 'served'
         ? `Ticket ${ticket.ticket_code} has been marked served at ${business.name}.`
         : ticket.status === 'skipped'
-        ? `Speak with the counter or grab a fresh ticket below.`
+        ? 'Speak with the counter or grab a fresh ticket below.'
         : `Your spot (${ticket.ticket_code}) has been released.`;
 
     return (
       <div className="min-h-screen flex flex-col items-center bg-[var(--bg-paper)] px-4 py-6">
         <div className="flex w-full max-w-[400px] flex-1 flex-col">
-          <header className="flex items-center justify-between gap-2 pb-4">
+          <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3.5">
             <div className="flex items-center gap-2">
               <LogoMark size={24} />
               <span className="font-display text-[15px] font-bold text-[var(--text-ink)]">
@@ -319,20 +324,24 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             <ThemeToggle />
           </header>
 
-          <div className="tactile-card mt-6 rounded-[20px] p-7 text-center">
+          <div className="tactile-card mt-6 rounded-[6px] p-7 text-center">
             <p className="font-mono text-[11px] font-bold text-[var(--text-muted)]">
               {ticket.ticket_code}
             </p>
-            <h1 className="mt-2 font-display text-[24px] font-bold text-[var(--text-ink)]">
+            <h1 className="mt-2 font-display text-[22px] font-bold text-[var(--text-ink)]">
               {title}
             </h1>
-            <p className="mt-2 text-[14px] text-[var(--text-stone)]">{desc}</p>
+            <p className="mt-2 text-[13px] text-[var(--text-stone)]">{desc}</p>
             <Link
               href={`/j/${business.slug}`}
-              className="tactile-accent mt-6 inline-flex h-12 w-full items-center justify-center rounded-[12px] text-[14px] font-bold"
+              className="tactile-accent mt-6 inline-flex h-11 w-full items-center justify-center rounded-[4px] text-[13px] font-bold uppercase tracking-wide"
             >
               Join Queue Again →
             </Link>
+          </div>
+
+          <div className="mt-auto">
+            <MadeInPakistanFooter compact />
           </div>
         </div>
       </div>
@@ -346,10 +355,10 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
       onClick={() => unlockAudio()}
     >
       <div className="flex w-full max-w-[400px] flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 pb-4">
+        <header className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3.5">
           <div className="flex items-center gap-2">
             <LogoMark size={24} />
-            <span className="font-display text-[15px] font-bold text-[var(--text-ink)] truncate max-w-[175px]">
+            <span className="max-w-[175px] truncate font-display text-[15px] font-bold text-[var(--text-ink)]">
               {business.name}
             </span>
           </div>
@@ -359,20 +368,19 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           </div>
         </header>
 
-        {/* Physical Pocket Ticket Card */}
-        <div className="tactile-card mt-2 overflow-hidden rounded-[20px] py-[22px]">
+        {/* Precision Pocket Receipt */}
+        <div className="tactile-card mt-4 overflow-hidden rounded-[6px] py-5">
           <div className="px-6">
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="font-bold text-[var(--text-stone)]">DIGITAL TICKET</span>
+            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+              <span className="text-[var(--text-stone)]">Digital Ticket</span>
               <span className="text-[var(--text-muted)]">{business.join_code}</span>
             </div>
 
-            <p className="mt-3 text-center font-mono text-[54px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+            <p className="mt-3 text-center font-mono text-[52px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {ticket.ticket_code}
             </p>
             <p className="mt-2.5 text-center text-[13px] font-medium text-[var(--text-stone)]">
-              {ticket.customer_name}
-              {ticket.note ? ` · ${ticket.note}` : ''}
+              {subtitleParts.join(' · ')}
             </p>
           </div>
 
@@ -381,46 +389,46 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           </div>
 
           <div className="px-6">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  POSITION
+            <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-paper)] rounded-[4px]">
+              <div className="p-3">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                  Position
                 </p>
-                <p className="mt-1 font-mono text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+                <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                   #{String(position).padStart(2, '0')}
                 </p>
                 <p
-                  className={`mt-1.5 font-mono text-[11px] font-bold ${
+                  className={`mt-1.5 font-mono text-[10px] font-bold uppercase ${
                     position === 1 ? 'text-[var(--text-accent)]' : 'text-[var(--text-stone)]'
                   }`}
                 >
-                  {position === 1 ? 'UP NEXT' : `${waitingAheadCount} AHEAD`}
+                  {position === 1 ? 'Up Next' : `${waitingAheadCount} Ahead`}
                 </p>
               </div>
 
-              <div>
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  EST. WAIT
+              <div className="p-3">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                  Est. Wait
                 </p>
-                <p className="mt-1 font-mono text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+                <p className="mt-1 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                   ~{String(estWaitMin).padStart(2, '0')}m
                 </p>
-                <p className="mt-1.5 font-mono text-[11px] font-medium text-[var(--text-mint)]">
-                  ~{avgPaceMin}m / guest pace
+                <p className="mt-1.5 font-mono text-[10px] font-bold uppercase text-[var(--text-mint)]">
+                  ~{avgPaceMin}m / guest
                 </p>
               </div>
             </div>
 
-            {/* 5-Segment Tactile Progress Bar */}
-            <div className="mt-5">
-              <div className="grid grid-cols-5 gap-1.5">
+            {/* 5-Segment Rectangular Meter */}
+            <div className="mt-4">
+              <div className="grid grid-cols-5 gap-1">
                 {[1, 2, 3, 4, 5].map((seg) => {
                   const isActiveTip = seg === filledSegments;
                   const isDone = seg < filledSegments;
                   return (
                     <span
                       key={seg}
-                      className={`h-[7px] rounded-full ${
+                      className={`h-2 rounded-[2px] ${
                         isActiveTip
                           ? 'bg-[var(--bg-accent)]'
                           : isDone
@@ -431,7 +439,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
                   );
                 })}
               </div>
-              <p className="mt-2 font-mono text-[11px] text-[var(--text-stone)]">
+              <p className="mt-2 font-mono text-[10px] uppercase tracking-wider text-[var(--text-stone)]">
                 {servedAheadCount} served ahead · {waitingAheadCount} waiting ahead
               </p>
             </div>
@@ -439,8 +447,8 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
         </div>
 
         {/* Recessed Notice */}
-        <div className="mt-4 rounded-[12px] bg-[var(--bg-inset)] px-4 py-3.5 text-[13px] text-[var(--text-stone)]">
-          Keep this tab open — your ticket flips automatically the instant you&apos;re called.
+        <div className="mt-4 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-4 py-3 text-[12px] text-[var(--text-stone)]">
+          Keep this tab open — your screen flips automatically when it&apos;s your turn.
         </div>
 
         {/* Leave Queue */}
@@ -449,9 +457,9 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             type="button"
             disabled={leaving}
             onClick={handleLeaveQueue}
-            className="h-12 w-full rounded-[12px] bg-[var(--bg-rose-soft)] text-[14px] font-medium text-[var(--text-rose)] transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
+            className="h-11 w-full rounded-[4px] border border-[var(--text-rose)]/25 bg-[var(--bg-rose-soft)] font-mono text-[12px] font-bold uppercase tracking-wider text-[var(--text-rose)] transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
           >
-            {leaving ? 'Leaving queue...' : 'Leave queue'}
+            {leaving ? 'Leaving queue...' : 'Leave Queue'}
           </button>
           <MadeInPakistanFooter compact />
         </div>
