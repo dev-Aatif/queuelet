@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from 'react';
+import { installGlobalAudioUnlock } from '@/lib/sound';
 
 export type Theme = 'light' | 'dark';
 
@@ -54,6 +55,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  useEffect(() => installGlobalAudioUnlock(), []);
 
   const setTheme = useCallback((next: Theme) => {
     try {

@@ -30,7 +30,7 @@ import {
   formatElapsedTimer,
   parsePartyNote,
 } from '@/lib/queue';
-import { playNewGuestPop, unlockAudio } from '@/lib/sound';
+import { playDeskCallBeep, playNewGuestPop, unlockAudio } from '@/lib/sound';
 import type { Business, Ticket, TicketStatus } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -284,6 +284,9 @@ export function DashboardClient({ slug }: { slug: string }) {
     if (!nextTicket && !nowServing) return;
 
     unlockAudio();
+    if (soundEnabledRef.current) {
+      void playDeskCallBeep();
+    }
     setBusyAction(true);
     const nowIso = new Date().toISOString();
     const supabase = getSupabaseClient();
@@ -348,6 +351,10 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   const handleRecallCurrent = useCallback(async () => {
     if (!nowServing || busyAction) return;
+    unlockAudio();
+    if (soundEnabledRef.current) {
+      void playDeskCallBeep();
+    }
     setBusyAction(true);
     const nowIso = new Date().toISOString();
     try {
@@ -368,6 +375,9 @@ export function DashboardClient({ slug }: { slug: string }) {
     async (ticket: Ticket) => {
       if (busyAction) return;
       unlockAudio();
+      if (soundEnabledRef.current) {
+        void playDeskCallBeep();
+      }
       setBusyAction(true);
       const nowIso = new Date().toISOString();
       const supabase = getSupabaseClient();
@@ -699,7 +709,11 @@ export function DashboardClient({ slug }: { slug: string }) {
               type="button"
               onClick={() => {
                 unlockAudio();
-                setSoundEnabled((prev) => !prev);
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) {
+                  void playDeskCallBeep();
+                }
               }}
               title={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
               aria-label={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
