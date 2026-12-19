@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase';
 import { formatPartyNote, formatTicketCode, PARTY_SIZE_OPTIONS } from '@/lib/queue';
 import type { Ticket } from '@/lib/types';
 import { Keycap } from '@/components/ui/Keycap';
+import { PartySizeSelect } from '@/components/ui/PartySizeSelect';
 
 interface AddGuestModalProps {
   open: boolean;
@@ -141,21 +142,12 @@ export function AddGuestModal({
               >
                 Party size
               </label>
-              <div className="relative mt-1.5">
-                <select
+              <div className="mt-1.5">
+                <PartySizeSelect
                   id="walkin-party"
-                  required
                   value={partySize}
-                  onChange={(e) => setPartySize(e.target.value)}
-                  className="h-11 w-full appearance-none rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] pl-3 pr-8 text-[14px] font-medium text-[var(--text-ink)] focus:border-[var(--border-accent)] focus:outline-none cursor-pointer"
-                >
-                  {PARTY_SIZE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-[var(--text-stone)]" />
+                  onChange={setPartySize}
+                />
               </div>
             </div>
           </div>

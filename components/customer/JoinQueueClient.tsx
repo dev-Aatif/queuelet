@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
 import { computeQueueStats, formatPartyNote, PARTY_SIZE_OPTIONS } from '@/lib/queue';
 import { unlockAudio } from '@/lib/sound';
@@ -11,6 +10,7 @@ import type { Business, Ticket } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LivePill } from '@/components/ui/LivePill';
+import { PartySizeSelect } from '@/components/ui/PartySizeSelect';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 export function JoinQueueClient({ slug }: { slug: string }) {
@@ -302,21 +302,12 @@ export function JoinQueueClient({ slug }: { slug: string }) {
                   >
                     Party size
                   </label>
-                  <div className="relative mt-1.5">
-                    <select
+                  <div className="mt-1.5">
+                    <PartySizeSelect
                       id="customer-party"
-                      required
                       value={partySize}
-                      onChange={(e) => setPartySize(e.target.value)}
-                      className="h-11 w-full appearance-none rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] pl-3.5 pr-9 text-[15px] font-medium text-[var(--text-ink)] focus:border-[var(--border-accent)] focus:outline-none cursor-pointer"
-                    >
-                      {PARTY_SIZE_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--text-stone)]" />
+                      onChange={setPartySize}
+                    />
                   </div>
                 </div>
 
