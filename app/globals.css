@@ -1,26 +1,145 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --bg-paper: #F5F2EB;
+  --bg-card: #FDFCFA;
+  --bg-inset: #EDE9E0;
+  --bg-ink: #181715;
+  --bg-accent: #E85D26;
+  --bg-accent-hover: #D44E19;
+  --bg-accent-soft: #FCEEE7;
+  --bg-upnext: #FFF8F4;
+  --bg-mint-soft: #E7F7EE;
+  --bg-mint: #16A34A;
+  --bg-rose-soft: #FCECEC;
+  --bg-amber-soft: #FEF3C7;
+
+  --border-hairline: #E2DDD2;
+  --border-tactile: #CBC4B5;
+  --border-accent: #E85D26;
+  --border-mint: #BBF7D0;
+  --border-amber: #F59E0B;
+
+  --text-ink: #181715;
+  --text-stone: #635E56;
+  --text-muted: #969086;
+  --text-inverse: #FDFCFA;
+  --text-accent: #C94A18;
+  --text-mint: #14532D;
+  --text-rose: #B91C1C;
+  --text-amber: #92400E;
+
+  --shadow-card: 0 2px 0 0 #E5E0D5;
+  --shadow-tactile: 0 2px 0 0 #DDD6C7;
+  --shadow-accent: 0 2.5px 0 0 #B84214;
+  --shadow-mint: 0 2.5px 0 0 #15803D;
+  --shadow-float: 0 10px 28px -6px rgba(24, 23, 21, 0.12);
+}
+
+[data-theme="dark"] {
+  --bg-paper: #11100E;
+  --bg-card: #1A1917;
+  --bg-inset: #252320;
+  --bg-ink: #F5F2EB;
+  --bg-accent: #F0642D;
+  --bg-accent-hover: #E85D26;
+  --bg-accent-soft: #2D1B14;
+  --bg-upnext: #231A15;
+  --bg-mint-soft: #12261C;
+  --bg-mint: #22C55E;
+  --bg-rose-soft: #2C1618;
+  --bg-amber-soft: #2A200E;
+
+  --border-hairline: #2C2A26;
+  --border-tactile: #3D3A34;
+  --border-accent: #F0642D;
+  --border-mint: #1E4631;
+  --border-amber: #D97706;
+
+  --text-ink: #F5F2EB;
+  --text-stone: #A8A29A;
+  --text-muted: #736E67;
+  --text-inverse: #11100E;
+  --text-accent: #FB8A5B;
+  --text-mint: #4ADE80;
+  --text-rose: #F87171;
+  --text-amber: #FBBF24;
+
+  --shadow-card: 0 2px 0 0 #0B0A09;
+  --shadow-tactile: 0 2px 0 0 #0B0A09;
+  --shadow-accent: 0 2.5px 0 0 #9E340B;
+  --shadow-mint: 0 2.5px 0 0 #14532D;
+  --shadow-float: 0 14px 36px -8px rgba(0, 0, 0, 0.55);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+.tactile-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+}
+
+.tactile-btn {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-tactile);
+  box-shadow: var(--shadow-tactile);
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 150ms ease;
+}
+
+.tactile-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+.tactile-accent {
+  background-color: var(--bg-accent);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-accent);
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 150ms ease;
+}
+
+.tactile-accent:hover {
+  background-color: var(--bg-accent-hover);
+}
+
+.tactile-accent:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+.tactile-mint {
+  background-color: var(--bg-mint);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-mint);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.tactile-mint:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+.perforated-line {
+  border-top: 1.5px dashed var(--border-tactile);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background: #FFFFFF !important;
+    color: #181715 !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border: 1.5px solid #181715 !important;
+    margin: 0 auto !important;
+  }
 }
