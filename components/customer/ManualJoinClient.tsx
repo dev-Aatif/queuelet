@@ -38,7 +38,7 @@ export function ManualJoinClient() {
         const supabase = getSupabaseClient();
         const { data: biz } = await supabase
           .from('queuelet_businesses')
-          .select('*')
+          .select('*, queuelet_tickets(*)')
           .or(`join_code.eq.${clean},slug.eq.${clean.toLowerCase()}`)
           .maybeSingle();
 
@@ -48,21 +48,18 @@ export function ManualJoinClient() {
           return;
         }
 
-        const typedBiz = biz as Business;
+        const raw = biz as Business & { queuelet_tickets?: Ticket[] };
+        const { queuelet_tickets, ...typedBiz } = raw;
         setMatchedBiz(typedBiz);
 
-        const { data: tix } = await supabase
-          .from('queuelet_tickets')
-          .select('*')
-          .eq('business_id', typedBiz.id);
-        const stats = computeQueueStats((tix as Ticket[]) ?? []);
+        const stats = computeQueueStats(queuelet_tickets ?? []);
         setWaitingCount(stats.waitingCount);
         setEstWaitMin(stats.estTotalWaitMinutes);
         setLookupState('found');
       } catch {
         setLookupState('not_found');
       }
-    }, 220);
+    }, 150);
 
     return () => clearTimeout(timer);
   }, [code]);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
@@ -13,19 +13,55 @@ import { LivePill } from '@/components/ui/LivePill';
 import { PartySizeSelect } from '@/components/ui/PartySizeSelect';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
-export function JoinQueueClient({ slug }: { slug: string }) {
+interface JoinQueueClientProps {
+  slug: string;
+  initialBusiness?: Business | null;
+  initialTickets?: Ticket[];
+}
+
+export function JoinQueueClient({
+  slug,
+  initialBusiness,
+  initialTickets,
+}: JoinQueueClientProps) {
   const router = useRouter();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitialData = initialBusiness !== undefined;
+  const [business, setBusiness] = useState<Business | null>(initialBusiness ?? null);
+  const [tickets, setTickets] = useState<Ticket[]>(initialTickets ?? []);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [name, setName] = useState('');
   const [partySize, setPartySize] = useState<string>(PARTY_SIZE_OPTIONS[0]);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [existingTicketId, setExistingTicketId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    if (!hasInitialData) return null;
+    if (!hasSupabaseEnv()) return 'Missing Supabase environment variables.';
+    if (initialBusiness === null) return 'This queue link does not exist.';
+    return null;
+  });
+
+  const savedTicketId = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem(`queuelet-active-ticket:${slug}`);
+      } catch {
+        return null;
+      }
+    },
+    () => null
+  );
+
+  const existingTicketId = useMemo(() => {
+    if (!savedTicketId) return null;
+    const match = tickets.find(
+      (t) => t.id === savedTicketId && (t.status === 'waiting' || t.status === 'called')
+    );
+    return match ? match.id : null;
+  }, [savedTicketId, tickets]);
 
   useEffect(() => {
+    if (hasInitialData) return;
     let cancelled = false;
     async function run() {
       await Promise.resolve();
@@ -62,21 +98,10 @@ export function JoinQueueClient({ slug }: { slug: string }) {
           .select('*')
           .eq('business_id', typedBiz.id);
         const list = (tix as Ticket[]) ?? [];
-        if (!cancelled) setTickets(list);
-
-        try {
-          const savedId = localStorage.getItem(`queuelet-active-ticket:${slug}`);
-          if (savedId) {
-            const match = list.find(
-              (t) => t.id === savedId && (t.status === 'waiting' || t.status === 'called')
-            );
-            if (match && !cancelled) setExistingTicketId(match.id);
-          }
-        } catch {
-          // Ignore storage errors
+        if (!cancelled) {
+          setTickets(list);
+          setLoading(false);
         }
-
-        if (!cancelled) setLoading(false);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Unable to load queue.');
@@ -89,7 +114,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [hasInitialData, slug]);
 
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;

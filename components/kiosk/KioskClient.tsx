@@ -14,11 +14,22 @@ import { LivePill } from '@/components/ui/LivePill';
 import { QRViewfinder } from '@/components/ui/QRViewfinder';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
-export function KioskClient({ slug }: { slug: string }) {
+interface KioskClientProps {
+  slug: string;
+  initialBusiness?: Business | null;
+  initialTickets?: Ticket[];
+}
+
+export function KioskClient({
+  slug,
+  initialBusiness,
+  initialTickets,
+}: KioskClientProps) {
   const router = useRouter();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitialData = initialBusiness !== undefined;
+  const [business, setBusiness] = useState<Business | null>(initialBusiness ?? null);
+  const [tickets, setTickets] = useState<Ticket[]>(initialTickets ?? []);
+  const [loading, setLoading] = useState(!hasInitialData);
 
   const origin = useSyncExternalStore(
     () => () => {},
@@ -27,6 +38,7 @@ export function KioskClient({ slug }: { slug: string }) {
   );
 
   useEffect(() => {
+    if (hasInitialData) return;
     let cancelled = false;
     async function run() {
       await Promise.resolve();
@@ -62,7 +74,7 @@ export function KioskClient({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [hasInitialData, slug]);
 
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;

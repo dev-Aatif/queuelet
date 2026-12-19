@@ -52,6 +52,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
   return (
     <html
       lang="en"
@@ -59,6 +61,7 @@ export default function RootLayout({
       className={`${ibmPlexSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
+        {supabaseUrl && <link rel="preconnect" href={supabaseUrl} />}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans bg-[var(--bg-paper)] text-[var(--text-ink)] transition-colors duration-150">

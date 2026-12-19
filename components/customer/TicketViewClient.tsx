@@ -13,17 +13,31 @@ import { LivePill } from '@/components/ui/LivePill';
 import { TicketTearLine } from '@/components/ui/TicketTearLine';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
-export function TicketViewClient({ ticketId }: { ticketId: string }) {
-  const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [allTickets, setAllTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
+interface TicketViewClientProps {
+  ticketId: string;
+  initialTicket?: Ticket | null;
+  initialBusiness?: Business | null;
+  initialAllTickets?: Ticket[];
+}
+
+export function TicketViewClient({
+  ticketId,
+  initialTicket,
+  initialBusiness,
+  initialAllTickets,
+}: TicketViewClientProps) {
+  const hasInitialData = initialTicket !== undefined;
+  const [ticket, setTicket] = useState<Ticket | null>(initialTicket ?? null);
+  const [business, setBusiness] = useState<Business | null>(initialBusiness ?? null);
+  const [allTickets, setAllTickets] = useState<Ticket[]>(initialAllTickets ?? []);
+  const [loading, setLoading] = useState(!hasInitialData);
   const [leaving, setLeaving] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const prevStatusRef = useRef<string | null>(null);
-  const prevCalledAtRef = useRef<string | null>(null);
+  const prevStatusRef = useRef<string | null>(initialTicket?.status ?? null);
+  const prevCalledAtRef = useRef<string | null>(initialTicket?.called_at ?? null);
 
   useEffect(() => {
+    if (hasInitialData) return;
     let cancelled = false;
     async function run() {
       await Promise.resolve();
@@ -71,7 +85,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [ticketId]);
+  }, [hasInitialData, ticketId]);
 
   useEffect(() => {
     if (!ticket?.business_id || !hasSupabaseEnv()) return;

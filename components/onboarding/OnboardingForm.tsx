@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, RefreshCw } from 'lucide-react';
@@ -71,18 +71,6 @@ export function OnboardingForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const recentSlug = useSyncExternalStore(
-    () => () => {},
-    () => {
-      try {
-        return localStorage.getItem('queuelet-recent-slug');
-      } catch {
-        return null;
-      }
-    },
-    () => null
-  );
-
   const categorySamples = CATEGORY_SAMPLES[category];
   const effectiveName = businessName.trim() || categorySamples[0];
   const previewSlug = useMemo(() => slugifyBusinessName(effectiveName), [effectiveName]);
@@ -147,11 +135,6 @@ export function OnboardingForm() {
           .single();
 
         if (!insertErr && data) {
-          try {
-            localStorage.setItem('queuelet-recent-slug', data.slug);
-          } catch {
-            // Ignore storage errors
-          }
           router.push(`/dashboard/${data.slug}`);
           return;
         }
@@ -340,18 +323,6 @@ export function OnboardingForm() {
             </form>
           </div>
         </div>
-
-        {recentSlug && (
-          <div className="mt-5 flex items-center gap-2 font-mono text-[12px] text-[var(--text-stone)]">
-            <span>Recent:</span>
-            <Link
-              href={`/dashboard/${recentSlug}`}
-              className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 font-semibold text-[var(--text-ink)] hover:border-[var(--border-accent)]"
-            >
-              /dashboard/{recentSlug} →
-            </Link>
-          </div>
-        )}
       </main>
 
       <MadeInPakistanFooter />

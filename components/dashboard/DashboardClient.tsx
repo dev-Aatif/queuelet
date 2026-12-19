@@ -52,12 +52,28 @@ interface UndoAction {
   previousCompletedAt: string | null;
 }
 
-export function DashboardClient({ slug }: { slug: string }) {
+interface DashboardClientProps {
+  slug: string;
+  initialBusiness?: Business | null;
+  initialTickets?: Ticket[];
+}
+
+export function DashboardClient({
+  slug,
+  initialBusiness,
+  initialTickets,
+}: DashboardClientProps) {
   const router = useRouter();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const hasInitialData = initialBusiness !== undefined;
+  const [business, setBusiness] = useState<Business | null>(initialBusiness ?? null);
+  const [tickets, setTickets] = useState<Ticket[]>(initialTickets ?? []);
+  const [loading, setLoading] = useState(!hasInitialData);
+  const [error, setError] = useState<string | null>(() => {
+    if (!hasInitialData) return null;
+    if (!hasSupabaseEnv()) return 'Missing Supabase environment variables.';
+    if (initialBusiness === null) return `Queue "${slug}" was not found.`;
+    return null;
+  });
   const [realtimeStatus, setRealtimeStatus] = useState<'SYNCED' | 'CONNECTING'>('CONNECTING');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -96,6 +112,7 @@ export function DashboardClient({ slug }: { slug: string }) {
   }, [undoToast]);
 
   useEffect(() => {
+    if (hasInitialData) return;
     let cancelled = false;
     async function run() {
       await Promise.resolve();
@@ -150,7 +167,7 @@ export function DashboardClient({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [hasInitialData, slug]);
 
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;
