@@ -71,10 +71,7 @@ Queuelet is styled in the spirit of **Dieter Rams / Braun hardware** (*"less, bu
    Execute [`supabase/migrations/001_queuelet_schema.sql`](supabase/migrations/001_queuelet_schema.sql) in your Supabase SQL Editor. This creates `queuelet_businesses`, `queuelet_tickets`, RLS policies, Realtime publication entries, and the atomic `create_queuelet_ticket` RPC.
 
 3. **Configure environment variables:**
-   Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
-   ```bash
-   cp .env.example .env.local
-   ```
+   Create `.env.local` in the project root with your Supabase credentials:
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_your_key_here
@@ -91,7 +88,7 @@ Queuelet is styled in the spirit of **Dieter Rams / Braun hardware** (*"less, bu
 ## Deploy to Vercel
 
 1. Import this repository in [Vercel](https://vercel.com/new).
-2. Add the two environment variables from `.env.example`:
+2. Add the two Supabase environment variables:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 3. Deploy — Next.js App Router builds out of the box with `npm run build`.

@@ -2,35 +2,42 @@ import React from 'react';
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <span
-      style={{ width: size, height: size }}
-      className="inline-flex shrink-0 items-center justify-center rounded-[4px] bg-[#1C1C1A] border border-[var(--border-tactile)]"
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0"
       aria-hidden="true"
     >
-      <svg
-        width={Math.round(size * 0.6)}
-        height={Math.round(size * 0.6)}
-        viewBox="0 0 18 18"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <rect
-          x="2.5"
-          y="3.5"
-          width="11"
-          height="11"
-          rx="1.5"
-          stroke="#F7F6F2"
-          strokeWidth="1.9"
-        />
-        <path
-          d="M10.5 11.5L15 15.5"
-          stroke="#F7F6F2"
-          strokeWidth="1.9"
-          strokeLinecap="square"
-        />
-        <circle cx="14.4" cy="4" r="2" fill="#E25822" />
-      </svg>
-    </span>
+      <rect
+        x="1"
+        y="1"
+        width="30"
+        height="30"
+        rx="7"
+        fill="#1C1C1A"
+        stroke="#32322F"
+        strokeWidth="1"
+      />
+      <circle
+        cx="14.5"
+        cy="14.5"
+        r="7.25"
+        stroke="#F7F6F2"
+        strokeWidth="3.4"
+      />
+      <circle cx="14.5" cy="14.5" r="2.1" fill="#F7F6F2" />
+      <line
+        x1="19.5"
+        y1="19.5"
+        x2="24.2"
+        y2="24.2"
+        stroke="#E25822"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
