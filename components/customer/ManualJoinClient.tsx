@@ -131,7 +131,7 @@ export function ManualJoinClient() {
             Join with a code
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-stone)]">
-            No camera needed — enter the shop&apos;s code from the counter.
+            No camera needed, enter the shop&apos;s code from the counter.
           </p>
         </div>
 
@@ -158,7 +158,7 @@ export function ManualJoinClient() {
                 }
                 setError(null);
               }}
-              placeholder="CHAI-KHANA"
+              placeholder="SAVOUR-FOODS"
               className="mt-1.5 h-12 w-full rounded-[4px] border-[1.5px] border-[var(--border-accent)] bg-[var(--bg-paper)] px-3.5 font-mono text-[18px] font-bold tracking-wide text-[var(--text-ink)] placeholder:font-medium placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>

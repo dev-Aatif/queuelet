@@ -1,15 +1,14 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, LogOut, Sparkles } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
 import { slugifyBusinessName, toJoinCode } from '@/lib/queue';
 import type { BusinessCategory } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { AuthModal } from '@/components/auth/AuthModal';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 const CATEGORIES: BusinessCategory[] = [
@@ -19,6 +18,43 @@ const CATEGORIES: BusinessCategory[] = [
   'Salon / Barber',
   'Bakery / Mart',
 ];
+
+const CATEGORY_SAMPLES: Record<BusinessCategory, readonly string[]> = {
+  'Café / Chai': [
+    'Pak Tea House',
+    'Chaaye Khana',
+    'Quetta Alamgir Hotel',
+    'Cafe 1969',
+    'Coffee Wagera',
+  ],
+  Restaurant: [
+    'Savour Foods',
+    'Student Biryani',
+    'Zahid Nihari',
+    "Cooco's Den",
+    'Butt Karahi',
+  ],
+  Clinic: [
+    'Shifa Outpatient Clinic',
+    'Chughtai Lab',
+    'Cosmetique Clinic',
+    'Aga Khan Lab',
+  ],
+  'Salon / Barber': [
+    'Depilex Salon',
+    "Nabila's Salon",
+    'Toni & Guy Gulberg',
+    'Tariq Amin Salon',
+  ],
+  'Bakery / Mart': [
+    'Tehzeeb Bakers',
+    'United King',
+    'Gourmet Bakers',
+    'Pie in the Sky',
+  ],
+};
+
+const ALL_SAMPLE_NAMES = new Set<string>(Object.values(CATEGORY_SAMPLES).flat());
 
 const TICKET_FORMATS: { label: string; prefix: string }[] = [
   { label: '#A-001', prefix: 'A' },
@@ -30,6 +66,7 @@ export function OnboardingForm() {
   const router = useRouter();
   const [businessName, setBusinessName] = useState('');
   const [category, setCategory] = useState<BusinessCategory>('Café / Chai');
+  const [sampleIndex, setSampleIndex] = useState(0);
   const [ticketPrefix, setTicketPrefix] = useState<string>('A');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,31 +83,29 @@ export function OnboardingForm() {
     () => null
   );
 
-  const [authOpen, setAuthOpen] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!hasSupabaseEnv()) return;
-    const supabase = getSupabaseClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUserEmail(data.user.email ?? 'Signed in');
-        setUserId(data.user.id);
-      }
-    });
-  }, []);
-
-  const effectiveName = businessName.trim() || 'Chai Khana';
+  const categorySamples = CATEGORY_SAMPLES[category];
+  const effectiveName = businessName.trim() || categorySamples[0];
   const previewSlug = useMemo(() => slugifyBusinessName(effectiveName), [effectiveName]);
   const previewCode = useMemo(() => toJoinCode(previewSlug), [previewSlug]);
 
-  async function handleSignOut() {
-    if (!hasSupabaseEnv()) return;
-    const supabase = getSupabaseClient();
-    await supabase.auth.signOut();
-    setUserEmail(null);
-    setUserId(null);
+  function handleCycleSample() {
+    const currentIdx = categorySamples.indexOf(businessName.trim());
+    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % categorySamples.length : sampleIndex % categorySamples.length;
+    setBusinessName(categorySamples[nextIdx]);
+    setSampleIndex((nextIdx + 1) % categorySamples.length);
+    if (error) setError(null);
+  }
+
+  function handleCategoryChange(nextCategory: BusinessCategory) {
+    setCategory(nextCategory);
+    const nextSamples = CATEGORY_SAMPLES[nextCategory];
+    if (businessName.trim() && ALL_SAMPLE_NAMES.has(businessName.trim())) {
+      setBusinessName(nextSamples[0]);
+      setSampleIndex(1);
+    } else {
+      setSampleIndex(0);
+    }
+    if (error) setError(null);
   }
 
   async function handleLaunch(e: React.FormEvent) {
@@ -79,7 +114,7 @@ export function OnboardingForm() {
 
     const cleanName = businessName.trim();
     if (!cleanName) {
-      setError('Please enter your restaurant, café, or clinic name.');
+      setError('Please enter your restaurant, café, or business name.');
       return;
     }
 
@@ -101,7 +136,7 @@ export function OnboardingForm() {
         const { data, error: insertErr } = await supabase
           .from('queuelet_businesses')
           .insert({
-            owner_id: userId,
+            owner_id: null,
             name: cleanName,
             slug,
             join_code: joinCode,
@@ -166,28 +201,6 @@ export function OnboardingForm() {
               Join with code
             </Link>
 
-            {userEmail ? (
-              <div className="inline-flex items-center gap-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-3 py-1.5 text-[12px] text-[var(--text-stone)]">
-                <span className="max-w-[140px] truncate font-mono text-[11px]">{userEmail}</span>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  title="Sign out"
-                  className="text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className="tactile-btn rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
-              >
-                Sign in
-              </button>
-            )}
-
             <ThemeToggle showLabels />
           </div>
         </div>
@@ -207,6 +220,32 @@ export function OnboardingForm() {
             </p>
 
             <form onSubmit={handleLaunch} className="mt-6 space-y-5">
+              {/* Category Switches */}
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                  Category
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {CATEGORIES.map((item) => {
+                    const active = category === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => handleCategoryChange(item)}
+                        className={`rounded-[4px] px-3 py-1.5 text-[12px] transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--bg-ink)] font-semibold text-[var(--text-inverse)]'
+                            : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -217,14 +256,11 @@ export function OnboardingForm() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => {
-                      setBusinessName('Chai Khana');
-                      setError(null);
-                    }}
+                    onClick={handleCycleSample}
                     className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-accent)] hover:underline cursor-pointer"
                   >
-                    <Sparkles className="h-3 w-3" />
-                    Sample
+                    <RefreshCw className="h-3 w-3" />
+                    Try sample
                   </button>
                 </div>
                 <input
@@ -236,7 +272,7 @@ export function OnboardingForm() {
                     setBusinessName(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="e.g. Chai Khana, Bundu Khan, Dr. Tariq Clinic"
+                  placeholder={`e.g. ${categorySamples.slice(0, 3).join(', ')}`}
                   className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] font-semibold text-[var(--text-ink)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
                 />
               </div>
@@ -258,32 +294,6 @@ export function OnboardingForm() {
                   <p className="mt-0.5 truncate font-mono text-[12px] font-bold text-[var(--text-accent)]">
                     {previewCode}
                   </p>
-                </div>
-              </div>
-
-              {/* Category Switches */}
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
-                  Category
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {CATEGORIES.map((item) => {
-                    const active = category === item;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setCategory(item)}
-                        className={`rounded-[4px] px-3 py-1.5 text-[12px] transition cursor-pointer ${
-                          active
-                            ? 'bg-[var(--bg-ink)] font-semibold text-[var(--text-inverse)]'
-                            : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
@@ -345,15 +355,6 @@ export function OnboardingForm() {
       </main>
 
       <MadeInPakistanFooter />
-
-      <AuthModal
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onSuccess={(email, id) => {
-          setUserEmail(email);
-          setUserId(id);
-        }}
-      />
     </div>
   );
 }
