@@ -12,6 +12,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Keycap } from '@/components/ui/Keycap';
 import { LivePill } from '@/components/ui/LivePill';
 import { QRViewfinder } from '@/components/ui/QRViewfinder';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 export function KioskClient({ slug }: { slug: string }) {
   const router = useRouter();
@@ -126,43 +127,46 @@ export function KioskClient({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Top Bar */}
-      <header className="no-print flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-10">
-        <div className="flex items-center gap-3">
-          <LogoMark size={30} />
-          <span className="font-display text-[19px] font-bold text-[var(--text-ink)]">
-            Queuelet
-          </span>
-          <span className="rounded-[6px] bg-[var(--bg-inset)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-stone)]">
-            COUNTER KIOSK
-          </span>
-        </div>
+      {/* Respectable Top Bar */}
+      <header className="no-print border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3.5 sm:px-10">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <LogoMark size={28} />
+            <span className="font-display text-[17px] font-bold text-[var(--text-ink)]">
+              Queuelet
+            </span>
+            <span className="h-4 w-[1px] bg-[var(--border-tactile)]" />
+            <span className="text-[13px] font-medium text-[var(--text-stone)]">
+              Counter Kiosk
+            </span>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            <span>Print Standee</span>
-          </button>
-          <Link
-            href={`/dashboard/${business.slug}`}
-            className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[var(--text-ink)]"
-          >
-            <span>Exit Kiosk</span>
-            <Keycap>Esc</Keycap>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print Standee</span>
+            </button>
+            <Link
+              href={`/dashboard/${business.slug}`}
+              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+            >
+              <span>Exit Kiosk</span>
+              <Keycap>Esc</Keycap>
+            </Link>
+          </div>
         </div>
       </header>
 
       {/* Centered Ticket-Style Kiosk Card */}
-      <main className="flex flex-1 items-center justify-center px-4 pb-12 pt-4">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
         <div className="print-card flex w-full max-w-[540px] flex-col items-center rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-8 pb-8 pt-10 text-center shadow-[var(--shadow-float)] sm:px-12">
           <LivePill
-            label={business.is_paused ? 'QUEUE PAUSED' : 'QUEUE OPEN · NO APP REQUIRED'}
+            label={business.is_paused ? 'Queue Paused' : 'Open · No App Required'}
             tone={business.is_paused ? 'amber' : 'mint'}
           />
 
@@ -170,7 +174,7 @@ export function KioskClient({ slug }: { slug: string }) {
             {business.name}
           </h1>
           <p className="mt-1.5 text-[15px] text-[var(--text-stone)]">
-            Point your phone camera to grab a digital ticket
+            Scan with your phone camera to grab a digital ticket
           </p>
 
           <div className="my-7">
@@ -179,12 +183,14 @@ export function KioskClient({ slug }: { slug: string }) {
 
           <div className="mb-5 w-full perforated-line" />
 
-          <p className="font-mono text-[12px] font-medium text-[var(--text-stone)]">
+          <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--text-stone)]">
             {String(stats.waitingCount).padStart(2, '0')} WAITING &nbsp;·&nbsp; ~
             {stats.estTotalWaitMinutes}M WAIT &nbsp;·&nbsp; NO QR? CODE:{' '}
             <span className="font-bold text-[var(--text-accent)]">{business.join_code}</span>
           </p>
         </div>
+
+        <MadeInPakistanFooter compact />
       </main>
     </div>
   );

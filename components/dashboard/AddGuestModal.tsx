@@ -127,7 +127,7 @@ export function AddGuestModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Priya Nair"
+              placeholder="Ayesha Siddiqui"
               className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
@@ -144,7 +144,7 @@ export function AddGuestModal({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Table for 2, window seat"
+              placeholder="Family of 4, indoor table"
               className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
@@ -161,7 +161,7 @@ export function AddGuestModal({
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+1 (555) 234-8910"
+              placeholder="+92 300 1234567"
               className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>

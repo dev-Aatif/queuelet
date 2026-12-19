@@ -1,18 +1,46 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, ExternalLink, Pause, Play, Plus, QrCode, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BellRing,
+  Check,
+  Copy,
+  ExternalLink,
+  Pause,
+  Play,
+  Plus,
+  QrCode,
+  RotateCcw,
+  Search,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
-import { computeQueueStats, formatElapsedCompact } from '@/lib/queue';
-import type { Business, Ticket } from '@/lib/types';
+import { computeQueueStats, formatElapsedCompact, formatElapsedTimer } from '@/lib/queue';
+import { playNewGuestPop, unlockAudio } from '@/lib/sound';
+import type { Business, Ticket, TicketStatus } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LivePill } from '@/components/ui/LivePill';
 import { Keycap } from '@/components/ui/Keycap';
 import { QRViewfinder } from '@/components/ui/QRViewfinder';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 import { AddGuestModal } from '@/components/dashboard/AddGuestModal';
+
+type ListTab = 'waiting' | 'served' | 'inactive';
+
+interface UndoAction {
+  ticketId: string;
+  label: string;
+  previousStatus: TicketStatus;
+  previousCalledAt: string | null;
+  previousCompletedAt: string | null;
+}
 
 export function DashboardClient({ slug }: { slug: string }) {
   const router = useRouter();
@@ -22,8 +50,14 @@ export function DashboardClient({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [realtimeStatus, setRealtimeStatus] = useState<'SYNCED' | 'CONNECTING'>('CONNECTING');
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  const [activeTab, setActiveTab] = useState<ListTab>('waiting');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [undoToast, setUndoToast] = useState<UndoAction | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const origin = useSyncExternalStore(
@@ -33,9 +67,19 @@ export function DashboardClient({ slug }: { slug: string }) {
   );
 
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!undoToast) return;
+    const t = setTimeout(() => setUndoToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [undoToast]);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,6 +172,9 @@ export function DashboardClient({ slug }: { slug: string }) {
             const inserted = payload.new as Ticket;
             setTickets((prev) => {
               if (prev.some((t) => t.id === inserted.id)) return prev;
+              if (soundEnabledRef.current && inserted.source !== 'walk-in') {
+                playNewGuestPop();
+              }
               return [...prev, inserted].sort((a, b) => a.ticket_number - b.ticket_number);
             });
           } else if (payload.eventType === 'UPDATE' && payload.new) {
@@ -157,19 +204,46 @@ export function DashboardClient({ slug }: { slug: string }) {
     [tickets]
   );
 
+  const servedTickets = useMemo(
+    () => tickets.filter((t) => t.status === 'served').slice().reverse(),
+    [tickets]
+  );
+
+  const inactiveTickets = useMemo(
+    () => tickets.filter((t) => t.status === 'skipped' || t.status === 'left').slice().reverse(),
+    [tickets]
+  );
+
   const nowServing = useMemo(() => {
     const called = tickets.filter((t) => t.status === 'called');
     if (called.length === 0) return null;
     return called[called.length - 1];
   }, [tickets]);
 
-  const stats = useMemo(() => computeQueueStats(tickets), [tickets]);
+  const stats = useMemo(() => computeQueueStats(tickets, nowMs), [tickets, nowMs]);
 
   const qrCount = useMemo(
     () => waitingTickets.filter((t) => t.source === 'qr').length,
     [waitingTickets]
   );
   const manualOrWalkinCount = waitingTickets.length - qrCount;
+
+  const filteredRows = useMemo(() => {
+    const base =
+      activeTab === 'waiting'
+        ? waitingTickets
+        : activeTab === 'served'
+        ? servedTickets
+        : inactiveTickets;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (t) =>
+        t.customer_name.toLowerCase().includes(q) ||
+        t.ticket_code.toLowerCase().includes(q) ||
+        (t.note?.toLowerCase().includes(q) ?? false)
+    );
+  }, [activeTab, inactiveTickets, searchQuery, servedTickets, waitingTickets]);
 
   const handleTogglePause = useCallback(async () => {
     if (!business || busyAction) return;
@@ -195,6 +269,7 @@ export function DashboardClient({ slug }: { slug: string }) {
     const nextTicket = waitingTickets[0] ?? null;
     if (!nextTicket && !nowServing) return;
 
+    unlockAudio();
     setBusyAction(true);
     const nowIso = new Date().toISOString();
     const supabase = getSupabaseClient();
@@ -228,9 +303,57 @@ export function DashboardClient({ slug }: { slug: string }) {
     }
   }, [business, busyAction, nowServing, waitingTickets]);
 
+  const handleCompleteCurrent = useCallback(async () => {
+    if (!nowServing || busyAction) return;
+    setBusyAction(true);
+    const nowIso = new Date().toISOString();
+    const snapshot: UndoAction = {
+      ticketId: nowServing.id,
+      label: `${nowServing.ticket_code} ${nowServing.customer_name} marked served`,
+      previousStatus: nowServing.status,
+      previousCalledAt: nowServing.called_at,
+      previousCompletedAt: nowServing.completed_at,
+    };
+
+    try {
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === nowServing.id ? { ...t, status: 'served', completed_at: nowIso } : t
+        )
+      );
+      setUndoToast(snapshot);
+      const supabase = getSupabaseClient();
+      await supabase
+        .from('queuelet_tickets')
+        .update({ status: 'served', completed_at: nowIso })
+        .eq('id', nowServing.id);
+    } finally {
+      setBusyAction(false);
+    }
+  }, [busyAction, nowServing]);
+
+  const handleRecallCurrent = useCallback(async () => {
+    if (!nowServing || busyAction) return;
+    setBusyAction(true);
+    const nowIso = new Date().toISOString();
+    try {
+      setTickets((prev) =>
+        prev.map((t) => (t.id === nowServing.id ? { ...t, called_at: nowIso } : t))
+      );
+      const supabase = getSupabaseClient();
+      await supabase
+        .from('queuelet_tickets')
+        .update({ called_at: nowIso })
+        .eq('id', nowServing.id);
+    } finally {
+      setBusyAction(false);
+    }
+  }, [busyAction, nowServing]);
+
   const handleCallSpecific = useCallback(
     async (ticket: Ticket) => {
       if (busyAction) return;
+      unlockAudio();
       setBusyAction(true);
       const nowIso = new Date().toISOString();
       const supabase = getSupabaseClient();
@@ -264,6 +387,13 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   const handleSkipTicket = useCallback(async (ticket: Ticket) => {
     const nowIso = new Date().toISOString();
+    setUndoToast({
+      ticketId: ticket.id,
+      label: `${ticket.ticket_code} ${ticket.customer_name} skipped`,
+      previousStatus: ticket.status,
+      previousCalledAt: ticket.called_at,
+      previousCompletedAt: ticket.completed_at,
+    });
     setTickets((prev) =>
       prev.map((t) =>
         t.id === ticket.id ? { ...t, status: 'skipped', completed_at: nowIso } : t
@@ -275,6 +405,83 @@ export function DashboardClient({ slug }: { slug: string }) {
       .update({ status: 'skipped', completed_at: nowIso })
       .eq('id', ticket.id);
   }, []);
+
+  const handleRequeueTicket = useCallback(async (ticket: Ticket) => {
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.id === ticket.id
+          ? { ...t, status: 'waiting', called_at: null, completed_at: null }
+          : t
+      )
+    );
+    const supabase = getSupabaseClient();
+    await supabase
+      .from('queuelet_tickets')
+      .update({ status: 'waiting', called_at: null, completed_at: null })
+      .eq('id', ticket.id);
+  }, []);
+
+  const handleUndoToast = useCallback(async () => {
+    if (!undoToast) return;
+    const action = undoToast;
+    setUndoToast(null);
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.id === action.ticketId
+          ? {
+              ...t,
+              status: action.previousStatus,
+              called_at: action.previousCalledAt,
+              completed_at: action.previousCompletedAt,
+            }
+          : t
+      )
+    );
+    const supabase = getSupabaseClient();
+    await supabase
+      .from('queuelet_tickets')
+      .update({
+        status: action.previousStatus,
+        called_at: action.previousCalledAt,
+        completed_at: action.previousCompletedAt,
+      })
+      .eq('id', action.ticketId);
+  }, [undoToast]);
+
+  const handleMoveWaiting = useCallback(
+    async (index: number, direction: 'up' | 'down') => {
+      const targetIdx = direction === 'up' ? index - 1 : index + 1;
+      if (targetIdx < 0 || targetIdx >= waitingTickets.length) return;
+
+      const current = waitingTickets[index];
+      const adjacent = waitingTickets[targetIdx];
+      const numA = current.ticket_number;
+      const numB = adjacent.ticket_number;
+
+      setTickets((prev) =>
+        prev
+          .map((t) => {
+            if (t.id === current.id) return { ...t, ticket_number: numB };
+            if (t.id === adjacent.id) return { ...t, ticket_number: numA };
+            return t;
+          })
+          .sort((a, b) => a.ticket_number - b.ticket_number)
+      );
+
+      const supabase = getSupabaseClient();
+      await Promise.all([
+        supabase
+          .from('queuelet_tickets')
+          .update({ ticket_number: numB })
+          .eq('id', current.id),
+        supabase
+          .from('queuelet_tickets')
+          .update({ ticket_number: numA })
+          .eq('id', adjacent.id),
+      ]);
+    },
+    [waitingTickets]
+  );
 
   const handleRemoveTicket = useCallback(async (ticket: Ticket) => {
     setTickets((prev) => prev.filter((t) => t.id !== ticket.id));
@@ -316,7 +523,7 @@ export function DashboardClient({ slug }: { slug: string }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
         <div className="tactile-card rounded-2xl px-6 py-4 font-mono text-[13px] text-[var(--text-stone)]">
-          Loading live queue...
+          Loading queue...
         </div>
       </div>
     );
@@ -345,12 +552,24 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   const joinUrl = `${origin}/j/${business.slug}`;
   const upNext = waitingTickets[0] ?? null;
+  const canReorder = activeTab === 'waiting' && searchQuery.trim().length === 0;
 
   async function handleCopyLink() {
     try {
       await navigator.clipboard.writeText(joinUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
+
+  async function handleCopyCode() {
+    if (!business) return;
+    try {
+      await navigator.clipboard.writeText(business.join_code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1600);
     } catch {
       // Ignore clipboard failure
     }
@@ -358,33 +577,83 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Top Header Bar */}
-      <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3.5 sm:px-10">
+      {/* Respectable 2-Zone Header Bar */}
+      <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Left Zone: Brand + Business Identity + Clean Status */}
+          <div className="flex flex-wrap items-center gap-3.5">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <LogoMark size={30} />
-              <span className="font-display text-[19px] font-bold tracking-tight text-[var(--text-ink)]">
+              <LogoMark size={28} />
+              <span className="font-display text-[17px] font-bold tracking-tight text-[var(--text-ink)]">
                 Queuelet
               </span>
             </Link>
-            <span className="font-mono text-[15px] text-[var(--text-muted)]">/</span>
-            <span className="text-[14px] font-medium text-[var(--text-stone)]">
-              {business.name}
-            </span>
-            <LivePill
-              label={business.is_paused ? 'PAUSED' : `LIVE · ${realtimeStatus}`}
-              tone={business.is_paused ? 'amber' : 'mint'}
-            />
+
+            <span className="hidden h-5 w-[1px] bg-[var(--border-tactile)] sm:inline-block" />
+
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <h1 className="font-display text-[15px] font-bold leading-tight text-[var(--text-ink)]">
+                  {business.name}
+                </h1>
+                <LivePill
+                  label={business.is_paused ? 'Paused' : 'Open'}
+                  tone={business.is_paused ? 'amber' : 'mint'}
+                />
+                {realtimeStatus !== 'SYNCED' && (
+                  <LivePill label="Reconnecting…" tone="amber" />
+                )}
+              </div>
+              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-stone)]">
+                <span>{business.category}</span>
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  title="Copy manual join code"
+                  className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--text-ink)] hover:text-[var(--text-accent)] cursor-pointer"
+                >
+                  <span>Code: {business.join_code}</span>
+                  {copiedCode ? (
+                    <Check className="h-3 w-3 text-[var(--text-mint)]" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-[var(--text-muted)]" />
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Right Zone: Utility Cluster + Primary Action */}
+          <div className="flex flex-wrap items-center gap-2">
             <ThemeToggle />
 
             <button
               type="button"
+              onClick={() => {
+                unlockAudio();
+                setSoundEnabled((prev) => !prev);
+              }}
+              title={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
+              aria-label={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
+              className="tactile-btn inline-flex h-[34px] w-[34px] items-center justify-center rounded-[10px] text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+
+            <Link
+              href={`/kiosk/${business.slug}`}
+              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span>Kiosk</span>
+              <Keycap>Q</Keycap>
+            </Link>
+
+            <button
+              type="button"
               onClick={handleTogglePause}
-              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
+              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
             >
               {business.is_paused ? (
                 <>
@@ -400,22 +669,15 @@ export function DashboardClient({ slug }: { slug: string }) {
               <Keycap>P</Keycap>
             </button>
 
-            <Link
-              href={`/kiosk/${business.slug}`}
-              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[var(--text-ink)]"
-            >
-              <QrCode className="h-3.5 w-3.5" />
-              <span>Show QR</span>
-              <Keycap>Q</Keycap>
-            </Link>
+            <span className="hidden h-5 w-[1px] bg-[var(--border-hairline)] sm:inline-block" />
 
             <button
               type="button"
               onClick={() => setAddModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--bg-ink)] px-3.5 py-2 text-[13px] font-semibold text-[var(--text-inverse)] shadow-[var(--shadow-tactile)] transition active:translate-y-[1px] cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--bg-ink)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-inverse)] shadow-[var(--shadow-tactile)] transition active:translate-y-[1px] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Guest</span>
+              <span>Walk-in</span>
               <Keycap variant="dark">N</Keycap>
             </button>
           </div>
@@ -423,26 +685,97 @@ export function DashboardClient({ slug }: { slug: string }) {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-7 sm:px-10">
+      <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 sm:px-10">
         {business.is_paused && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--border-amber)] bg-[var(--bg-amber-soft)] px-5 py-3.5 text-[var(--text-amber)]">
-            <div className="flex items-center gap-2.5 text-[14px] font-medium">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--border-amber)] bg-[var(--bg-amber-soft)] px-5 py-3 text-[var(--text-amber)]">
+            <div className="flex items-center gap-2.5 text-[13px] font-medium">
               <span className="h-2 w-2 rounded-full bg-[var(--border-amber)]" />
               <span>
-                Queue is currently paused — new QR &amp; code check-ins are temporarily held.
+                Queue is paused — new QR and manual code check-ins are temporarily held.
               </span>
             </div>
             <button
               type="button"
               onClick={handleTogglePause}
-              className="rounded-lg border border-[var(--border-amber)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-[12px] font-bold text-[var(--text-ink)] cursor-pointer"
+              className="rounded-lg border border-[var(--border-amber)] bg-[var(--bg-card)] px-3 py-1 font-mono text-[12px] font-bold text-[var(--text-ink)] cursor-pointer"
             >
               Resume Queue
             </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_360px]">
+        {/* Prominent 4-Stat Strip */}
+        <section
+          aria-label="Queue statistics"
+          className="mb-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4"
+        >
+          <div className="tactile-card rounded-[14px] p-4">
+            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
+              WAITING NOW
+            </p>
+            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+              {String(stats.waitingCount).padStart(2, '0')}
+            </p>
+            <p className="mt-2 text-[12px] text-[var(--text-stone)]">
+              {stats.waitingCount > 0 ? (
+                <>
+                  Longest wait:{' '}
+                  <span
+                    className={`font-mono font-semibold ${
+                      stats.longestWaitingMinutes >= 20
+                        ? 'text-[var(--text-rose)]'
+                        : stats.longestWaitingMinutes >= 10
+                        ? 'text-[var(--text-amber)]'
+                        : 'text-[var(--text-ink)]'
+                    }`}
+                  >
+                    {stats.longestWaitingMinutes}m
+                  </span>
+                </>
+              ) : (
+                'Line is clear'
+              )}
+            </p>
+          </div>
+
+          <div className="tactile-card rounded-[14px] p-4">
+            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
+              EST. WAIT (BACK OF LINE)
+            </p>
+            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+              {stats.estTotalWaitMinutes}m
+            </p>
+            <p className="mt-2 text-[12px] text-[var(--text-stone)]">
+              Pace: <span className="font-mono font-semibold">~{stats.avgPaceMinutes}m</span> / guest
+            </p>
+          </div>
+
+          <div className="tactile-card rounded-[14px] p-4">
+            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
+              SERVED TODAY
+            </p>
+            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+              {String(stats.servedTodayCount).padStart(2, '0')}
+            </p>
+            <p className="mt-2 text-[12px] text-[var(--text-stone)]">
+              {stats.skippedOrLeftCount} skipped / left · {qrCount} QR / {manualOrWalkinCount} manual
+            </p>
+          </div>
+
+          <div className="tactile-card rounded-[14px] p-4">
+            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
+              AVG. WAIT
+            </p>
+            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+              {String(stats.avgWaitMinutes).padStart(2, '0')}m
+            </p>
+            <p className="mt-2 text-[12px] text-[var(--text-stone)]">
+              Peak today: <span className="font-mono font-semibold">{stats.peakWaitMinutes}m</span>
+            </p>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_340px]">
           {/* Left Column */}
           <div className="space-y-6">
             {/* Now Serving Ticket-Stub Card */}
@@ -452,10 +785,10 @@ export function DashboardClient({ slug }: { slug: string }) {
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-accent)]" />
                   NOW SERVING
                 </span>
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--text-stone)]">
                   {nowServing?.called_at
-                    ? `CALLED ${formatElapsedCompact(nowServing.called_at, nowMs)} AGO`
-                    : 'WAITING TO CALL'}
+                    ? `Serving for ${formatElapsedTimer(nowServing.called_at, nowMs)}`
+                    : 'Counter ready'}
                 </span>
               </div>
 
@@ -463,7 +796,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                 {nowServing ? (
                   <div>
                     <div className="flex flex-wrap items-baseline gap-3.5">
-                      <span className="font-mono text-[38px] font-bold leading-none text-[var(--text-ink)]">
+                      <span className="font-mono text-[38px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                         {nowServing.ticket_code}
                       </span>
                       <span className="font-display text-[26px] font-bold leading-tight text-[var(--text-ink)]">
@@ -475,9 +808,9 @@ export function DashboardClient({ slug }: { slug: string }) {
                         ? 'QR Scan'
                         : nowServing.source === 'manual'
                         ? 'Manual Code'
-                        : 'Walk-in'}{' '}
-                      · Waited {formatElapsedCompact(nowServing.joined_at, nowMs)}
-                      {nowServing.note ? ` · Note: ${nowServing.note}` : ''}
+                        : 'Walk-in'}
+                      {' · '}Waited {formatElapsedCompact(nowServing.joined_at, nowMs)}
+                      {nowServing.note ? ` · ${nowServing.note}` : ''}
                     </p>
                   </div>
                 ) : (
@@ -487,37 +820,64 @@ export function DashboardClient({ slug }: { slug: string }) {
                     </p>
                     <p className="mt-1 text-[13px] text-[var(--text-stone)]">
                       {upNext
-                        ? `${upNext.ticket_code} ${upNext.customer_name} is waiting first in line.`
+                        ? `${upNext.ticket_code} ${upNext.customer_name} is first in line.`
                         : 'Share your counter QR or add a walk-in guest to begin.'}
                     </p>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={busyAction || (!upNext && !nowServing)}
                     onClick={handleCallNext}
-                    className="tactile-accent inline-flex items-center gap-2.5 rounded-[12px] px-5 py-3.5 text-[15px] font-bold disabled:opacity-45 cursor-pointer"
+                    className="tactile-accent inline-flex items-center gap-2.5 rounded-[12px] px-5 py-3 text-[14px] font-bold disabled:opacity-45 cursor-pointer"
                   >
                     <span>
                       {upNext
-                        ? 'Call Next Customer →'
+                        ? 'Call Next →'
                         : nowServing
                         ? 'Complete Current ✓'
-                        : 'Call Next Customer →'}
+                        : 'Call Next →'}
                     </span>
                     <Keycap variant="accent">Space</Keycap>
                   </button>
 
-                  {nowServing && (
+                  {nowServing && upNext && (
                     <button
                       type="button"
-                      onClick={() => handleSkipTicket(nowServing)}
-                      className="tactile-btn rounded-[10px] px-4 py-3 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
+                      disabled={busyAction}
+                      onClick={handleCompleteCurrent}
+                      title="Mark current guest served without calling next"
+                      className="tactile-btn inline-flex items-center gap-1 rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-mint)] cursor-pointer"
                     >
-                      Skip
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Done</span>
                     </button>
+                  )}
+
+                  {nowServing && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={handleRecallCurrent}
+                        title="Re-ping customer's phone"
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3 py-2.5 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
+                      >
+                        <BellRing className="h-3.5 w-3.5" />
+                        <span>Recall</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => handleSkipTicket(nowServing)}
+                        className="tactile-btn rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                      >
+                        Skip
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -531,88 +891,155 @@ export function DashboardClient({ slug }: { slug: string }) {
                     : 'NEXT UP: NONE IN LINE'}
                 </span>
                 <span className="text-[var(--text-muted)]">
-                  AVG PACE: {stats.avgPaceMinutes}M / GUEST
+                  PACE: {stats.avgPaceMinutes}M / GUEST
                 </span>
               </div>
             </section>
 
-            {/* Live Waiting Line Card */}
+            {/* Granular Queue List Card */}
             <section className="tactile-card overflow-hidden rounded-[16px]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-6 py-4">
-                <div className="flex items-center gap-2.5">
-                  <h2 className="font-display text-[17px] font-bold text-[var(--text-ink)]">
-                    Waiting Line
-                  </h2>
-                  <span className="rounded-[6px] bg-[var(--bg-inset)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--text-ink)]">
-                    {String(waitingTickets.length).padStart(2, '0')}
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3.5">
+                {/* Filter Tabs */}
+                <div className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--bg-inset)] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('waiting')}
+                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                      activeTab === 'waiting'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                    }`}
+                  >
+                    Waiting ({waitingTickets.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('served')}
+                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                      activeTab === 'served'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                    }`}
+                  >
+                    Served ({servedTickets.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('inactive')}
+                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                      activeTab === 'inactive'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                    }`}
+                  >
+                    Skipped / Left ({inactiveTickets.length})
+                  </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--text-mint)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-mint)]" />
-                  <span>SUPABASE REALTIME · {realtimeStatus}</span>
-                </div>
+                {/* Search Box */}
+                {tickets.length > 0 && (
+                  <div className="relative w-full sm:w-56">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter name or #ticket…"
+                      className="h-8 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] pl-8 pr-3 text-[12px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
-              {waitingTickets.length === 0 ? (
+              {filteredRows.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                  <p className="font-display text-[17px] font-bold text-[var(--text-ink)]">
-                    Waiting line is empty
-                  </p>
-                  <p className="mt-1 max-w-sm text-[13px] text-[var(--text-stone)]">
-                    Scan the QR code on the right with your phone, or test the instant realtime sync in a second browser tab.
-                  </p>
-                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                    <a
-                      href={`/j/${business.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-semibold text-[var(--text-ink)]"
-                    >
-                      <span>Open simulated customer tab</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setAddModalOpen(true)}
-                      className="tactile-accent inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-bold cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Walk-in</span>
-                    </button>
-                  </div>
+                  {searchQuery.trim() ? (
+                    <>
+                      <p className="font-display text-[16px] font-bold text-[var(--text-ink)]">
+                        No matching guests
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="mt-2 text-[13px] font-semibold text-[var(--text-accent)] hover:underline cursor-pointer"
+                      >
+                        Clear filter
+                      </button>
+                    </>
+                  ) : activeTab === 'waiting' ? (
+                    <>
+                      <p className="font-display text-[17px] font-bold text-[var(--text-ink)]">
+                        Waiting line is empty
+                      </p>
+                      <p className="mt-1 max-w-sm text-[13px] text-[var(--text-stone)]">
+                        Scan the counter QR with your phone, or open a customer tab on this laptop to test live sync.
+                      </p>
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                        <a
+                          href={`/j/${business.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-semibold text-[var(--text-ink)]"
+                        >
+                          <span>Open customer tab</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setAddModalOpen(true)}
+                          className="tactile-accent inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-bold cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add Walk-in</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-[13px] text-[var(--text-stone)]">
+                      {activeTab === 'served'
+                        ? 'No guests marked served yet.'
+                        : 'No skipped or cancelled guests.'}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--border-hairline)]">
-                  {waitingTickets.map((ticket, index) => {
-                    const isUpNext = index === 0;
+                  {filteredRows.map((ticket, index) => {
+                    const isUpNext = activeTab === 'waiting' && index === 0 && !searchQuery.trim();
+                    const waitMins = Math.max(
+                      0,
+                      Math.floor((nowMs - Date.parse(ticket.joined_at)) / 60000)
+                    );
+                    const heatClass =
+                      waitMins >= 20
+                        ? 'bg-[var(--bg-rose-soft)] text-[var(--text-rose)]'
+                        : waitMins >= 10
+                        ? 'bg-[var(--bg-amber-soft)] text-[var(--text-amber)]'
+                        : 'bg-[var(--bg-inset)] text-[var(--text-stone)]';
+
                     const sourceLabel =
                       ticket.source === 'qr'
-                        ? isUpNext
-                          ? 'UP NEXT · QR'
-                          : 'QR'
+                        ? 'QR'
                         : ticket.source === 'manual'
-                        ? isUpNext
-                          ? 'UP NEXT · CODE'
-                          : 'CODE'
-                        : isUpNext
-                        ? 'UP NEXT · WALK-IN'
+                        ? 'CODE'
                         : 'WALK-IN';
 
                     return (
                       <div
                         key={ticket.id}
-                        className={`relative flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 ${
+                        className={`relative flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${
                           isUpNext
-                            ? 'border-l-[3px] border-l-[var(--bg-accent)] bg-[var(--bg-upnext)] pl-[21px]'
+                            ? 'border-l-[3px] border-l-[var(--bg-accent)] bg-[var(--bg-upnext)] pl-[17px]'
                             : 'bg-[var(--bg-card)]'
                         }`}
                       >
-                        <div className="flex flex-wrap items-center gap-3.5">
-                          <span className="w-5 font-mono text-[12px] font-medium text-[var(--text-muted)]">
-                            {String(index + 1).padStart(2, '0')}
-                          </span>
-                          <span className="min-w-[64px] font-mono text-[14px] font-bold text-[var(--text-ink)]">
+                        <div className="flex flex-wrap items-center gap-3">
+                          {activeTab === 'waiting' && (
+                            <span className="w-5 font-mono text-[12px] font-medium tabular-nums text-[var(--text-muted)]">
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                          )}
+                          <span className="min-w-[64px] font-mono text-[14px] font-bold tabular-nums text-[var(--text-ink)]">
                             {ticket.ticket_code}
                           </span>
                           <div>
@@ -632,36 +1059,86 @@ export function DashboardClient({ slug }: { slug: string }) {
                                 : 'bg-[var(--bg-inset)] text-[var(--text-stone)]'
                             }`}
                           >
-                            {sourceLabel}
+                            {isUpNext ? `UP NEXT · ${sourceLabel}` : sourceLabel}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-[12px] text-[var(--text-stone)]">
-                            {formatElapsedCompact(ticket.joined_at, nowMs)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCallSpecific(ticket)}
-                            className="rounded-[8px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-accent)] cursor-pointer"
-                          >
-                            Call
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSkipTicket(ticket)}
-                            className="rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
-                          >
-                            Skip
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTicket(ticket)}
-                            aria-label={`Remove ${ticket.customer_name}`}
-                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-rose-soft)] hover:text-[var(--text-rose)] cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="flex items-center gap-2">
+                          {activeTab === 'waiting' ? (
+                            <>
+                              <span
+                                className={`rounded-[6px] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${heatClass}`}
+                              >
+                                {formatElapsedCompact(ticket.joined_at, nowMs)}
+                              </span>
+
+                              {canReorder && (
+                                <div className="inline-flex items-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-paper)]">
+                                  <button
+                                    type="button"
+                                    disabled={index === 0}
+                                    onClick={() => handleMoveWaiting(index, 'up')}
+                                    title="Move up"
+                                    aria-label={`Move ${ticket.customer_name} up`}
+                                    className="p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={index === waitingTickets.length - 1}
+                                    onClick={() => handleMoveWaiting(index, 'down')}
+                                    title="Move down"
+                                    aria-label={`Move ${ticket.customer_name} down`}
+                                    className="border-l border-[var(--border-hairline)] p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleCallSpecific(ticket)}
+                                className="rounded-[8px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 py-1 text-[12px] font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-accent)] cursor-pointer"
+                              >
+                                Call
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSkipTicket(ticket)}
+                                className="rounded-[8px] px-2 py-1 text-[12px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                              >
+                                Skip
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveTicket(ticket)}
+                                aria-label={`Remove ${ticket.customer_name}`}
+                                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-rose-soft)] hover:text-[var(--text-rose)] cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          ) : activeTab === 'served' ? (
+                            <span className="font-mono text-[11px] text-[var(--text-mint)]">
+                              Served
+                            </span>
+                          ) : (
+                            <>
+                              <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">
+                                {ticket.status}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRequeueTicket(ticket)}
+                                className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-ink)] hover:border-[var(--border-accent)] cursor-pointer"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                <span>Re-queue</span>
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     );
@@ -671,66 +1148,14 @@ export function DashboardClient({ slug }: { slug: string }) {
             </section>
           </div>
 
-          {/* Right Rail */}
-          <aside className="space-y-6">
-            {/* 2x2 Queue Statistics */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="tactile-card rounded-[14px] p-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  WAITING
-                </p>
-                <p className="mt-1 font-display text-[30px] font-bold leading-tight text-[var(--text-ink)]">
-                  {String(stats.waitingCount).padStart(2, '0')}
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  {qrCount} QR · {manualOrWalkinCount} manual
-                </p>
-              </div>
-
-              <div className="tactile-card rounded-[14px] p-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  EST. WAIT
-                </p>
-                <p className="mt-1 font-display text-[30px] font-bold leading-tight text-[var(--text-ink)]">
-                  {stats.estTotalWaitMinutes}m
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  ~{stats.avgPaceMinutes}m / guest
-                </p>
-              </div>
-
-              <div className="tactile-card rounded-[14px] p-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  SERVED
-                </p>
-                <p className="mt-1 font-display text-[30px] font-bold leading-tight text-[var(--text-ink)]">
-                  {String(stats.servedTodayCount).padStart(2, '0')}
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  {nowServing ? '1 at counter' : 'counter ready'}
-                </p>
-              </div>
-
-              <div className="tactile-card rounded-[14px] p-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  AVG WAIT
-                </p>
-                <p className="mt-1 font-display text-[30px] font-bold leading-tight text-[var(--text-ink)]">
-                  {String(stats.avgWaitMinutes).padStart(2, '0')}m
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  live rolling avg
-                </p>
-              </div>
-            </div>
-
-            {/* Counter QR Card */}
+          {/* Right Rail: Counter QR */}
+          <aside className="space-y-5">
             <div className="tactile-card flex flex-col items-center rounded-[16px] p-5 text-center">
               <h2 className="font-display text-[16px] font-bold text-[var(--text-ink)]">
                 Counter QR
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--text-stone)]">
-                Zero-install · Manual code:{' '}
+                No app needed · Code:{' '}
                 <span className="font-mono font-bold text-[var(--text-accent)]">
                   {business.join_code}
                 </span>
@@ -746,24 +1171,52 @@ export function DashboardClient({ slug }: { slug: string }) {
                 className="inline-flex max-w-full items-center gap-1.5 rounded-[8px] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
               >
                 <span className="truncate">/j/{business.slug}</span>
-                {copied ? (
+                {copiedLink ? (
                   <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-mint)]" />
                 ) : (
                   <Copy className="h-3.5 w-3.5 shrink-0" />
                 )}
               </button>
 
-              <Link
-                href={`/kiosk/${business.slug}`}
-                className="tactile-btn mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13px] font-semibold text-[var(--text-ink)]"
-              >
-                <span>Open Kiosk View</span>
-                <Keycap>Q</Keycap>
-              </Link>
+              <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
+                <Link
+                  href={`/kiosk/${business.slug}`}
+                  className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
+                >
+                  <span>Kiosk View</span>
+                  <Keycap>Q</Keycap>
+                </Link>
+                <a
+                  href={`/j/${business.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
+                >
+                  <span>Test Join</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
           </aside>
         </div>
       </main>
+
+      <MadeInPakistanFooter />
+
+      {/* 5-Second Undo Toast */}
+      {undoToast && (
+        <div className="fixed right-5 bottom-5 z-40 flex items-center gap-3 rounded-[12px] border border-[var(--border-tactile)] bg-[var(--bg-ink)] px-4 py-2.5 text-[13px] font-medium text-[var(--text-inverse)] shadow-[var(--shadow-float)]">
+          <span>{undoToast.label}</span>
+          <button
+            type="button"
+            onClick={handleUndoToast}
+            className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-accent)] px-2.5 py-1 font-mono text-[11px] font-bold text-white cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Undo
+          </button>
+        </div>
+      )}
 
       {addModalOpen && (
         <AddGuestModal
