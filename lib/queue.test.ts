@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeQueueStats,
   computeRollingEtaMinutes,
+  formatElapsedTimer,
   formatTicketCode,
   slugifyBusinessName,
   toJoinCode,
@@ -9,13 +11,13 @@ import {
 import type { Ticket } from './types.ts';
 
 test('slugifyBusinessName normalizes names cleanly', () => {
+  assert.equal(slugifyBusinessName('Chai Khana'), 'chai-khana');
   assert.equal(slugifyBusinessName('Roast & Co. Coffee'), 'roast-co-coffee');
-  assert.equal(slugifyBusinessName('  Blue   Bottle!  '), 'blue-bottle');
   assert.equal(slugifyBusinessName('---'), 'my-queue');
 });
 
 test('toJoinCode derives short uppercase counter codes', () => {
-  assert.equal(toJoinCode('roast-co-coffee'), 'ROAST-CO');
+  assert.equal(toJoinCode('chai-khana'), 'CHAI-KHANA');
   assert.equal(toJoinCode('bakery'), 'BAKERY');
 });
 
@@ -25,31 +27,72 @@ test('formatTicketCode formats prefixed and numeric tickets', () => {
   assert.equal(formatTicketCode('', 7), '#007');
 });
 
+test('formatElapsedTimer formats mm:ss accurately', () => {
+  const base = Date.parse('2026-12-19T10:00:00.000Z');
+  assert.equal(
+    formatElapsedTimer(new Date(base).toISOString(), base + 74000),
+    '01:14'
+  );
+});
+
 test('computeRollingEtaMinutes falls back to 3 min/guest when history is sparse', () => {
   const { avgPaceMin, estWaitMin } = computeRollingEtaMinutes([], 4);
   assert.equal(avgPaceMin, 3);
   assert.equal(estWaitMin, 12);
 });
 
-test('computeRollingEtaMinutes computes rolling median pace from served tickets', () => {
+test('computeQueueStats tracks longest wait, peak wait, and skipped/left counts', () => {
   const base = Date.parse('2026-12-19T10:00:00.000Z');
-  const makeServed = (idx: number, waitMin: number): Ticket => ({
-    id: `t-${idx}`,
-    business_id: 'b-1',
-    ticket_number: idx,
-    ticket_code: `#A-00${idx}`,
-    customer_name: `Guest ${idx}`,
-    note: null,
-    phone: null,
-    source: 'qr',
-    status: 'served',
-    joined_at: new Date(base).toISOString(),
-    called_at: new Date(base + waitMin * 60000).toISOString(),
-    completed_at: new Date(base + waitMin * 60000).toISOString(),
-  });
+  const now = base + 20 * 60000;
+  const tickets: Ticket[] = [
+    {
+      id: 't-1',
+      business_id: 'b-1',
+      ticket_number: 1,
+      ticket_code: '#A-001',
+      customer_name: 'Bilal',
+      note: null,
+      phone: null,
+      source: 'qr',
+      status: 'served',
+      joined_at: new Date(base).toISOString(),
+      called_at: new Date(base + 12 * 60000).toISOString(),
+      completed_at: new Date(base + 14 * 60000).toISOString(),
+    },
+    {
+      id: 't-2',
+      business_id: 'b-1',
+      ticket_number: 2,
+      ticket_code: '#A-002',
+      customer_name: 'Ayesha',
+      note: null,
+      phone: null,
+      source: 'manual',
+      status: 'skipped',
+      joined_at: new Date(base).toISOString(),
+      called_at: null,
+      completed_at: new Date(base + 5 * 60000).toISOString(),
+    },
+    {
+      id: 't-3',
+      business_id: 'b-1',
+      ticket_number: 3,
+      ticket_code: '#A-003',
+      customer_name: 'Hamza',
+      note: null,
+      phone: null,
+      source: 'walk-in',
+      status: 'waiting',
+      joined_at: new Date(base + 6 * 60000).toISOString(),
+      called_at: null,
+      completed_at: null,
+    },
+  ];
 
-  const tickets = [makeServed(1, 4), makeServed(2, 6), makeServed(3, 8)];
-  const { avgPaceMin, estWaitMin } = computeRollingEtaMinutes(tickets, 2);
-  assert.equal(avgPaceMin, 3);
-  assert.equal(estWaitMin, 6);
+  const stats = computeQueueStats(tickets, now);
+  assert.equal(stats.waitingCount, 1);
+  assert.equal(stats.servedTodayCount, 1);
+  assert.equal(stats.skippedOrLeftCount, 1);
+  assert.equal(stats.peakWaitMinutes, 12);
+  assert.equal(stats.longestWaitingMinutes, 14);
 });

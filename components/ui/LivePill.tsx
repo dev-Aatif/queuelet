@@ -23,9 +23,9 @@ export function LivePill({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium tracking-wide ${styles}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${styles}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${dotColor} animate-pulse`} />
+      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
       <span>{label}</span>
     </span>
   );

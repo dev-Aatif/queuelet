@@ -1,4 +1,9 @@
-export type BusinessCategory = 'Café' | 'Restaurant' | 'Clinic' | 'Salon' | 'Retail';
+export type BusinessCategory =
+  | 'Café / Chai'
+  | 'Restaurant'
+  | 'Clinic'
+  | 'Salon / Barber'
+  | 'Bakery / Mart';
 
 export type TicketSource = 'qr' | 'manual' | 'walk-in';
 
@@ -35,7 +40,10 @@ export interface Ticket {
 export interface QueueStats {
   waitingCount: number;
   servedTodayCount: number;
+  skippedOrLeftCount: number;
   avgPaceMinutes: number;
   avgWaitMinutes: number;
+  longestWaitingMinutes: number;
+  peakWaitMinutes: number;
   estTotalWaitMinutes: number;
 }

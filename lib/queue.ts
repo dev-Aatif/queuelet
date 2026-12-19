@@ -1,7 +1,7 @@
 import type { QueueStats, Ticket } from './types';
 
 /**
- * Converts a business name into a URL-safe slug (e.g. "Roast & Co. Coffee" -> "roast-co-coffee").
+ * Converts a business name into a URL-safe slug (e.g. "Chai Khana" -> "chai-khana").
  */
 export function slugifyBusinessName(name: string): string {
   const cleaned = name
@@ -16,7 +16,7 @@ export function slugifyBusinessName(name: string): string {
 }
 
 /**
- * Derives a short, human-typable uppercase counter code from a slug (e.g. "ROAST-CO").
+ * Derives a short, human-typable uppercase counter code from a slug (e.g. "CHAI-KHANA").
  */
 export function toJoinCode(slug: string): string {
   const parts = slug.split('-').filter(Boolean);
@@ -60,7 +60,6 @@ export function computeRollingEtaMinutes(
       durations.length % 2 === 0
         ? (durations[mid - 1] + durations[mid]) / 2
         : durations[mid];
-    // Pace per slot is bounded reasonably for live café/counter queues
     avgPaceMin = Math.max(1, Math.min(15, Math.round((median / 2) * 10) / 10));
   }
 
@@ -71,9 +70,12 @@ export function computeRollingEtaMinutes(
 }
 
 /**
- * Computes dashboard summary metrics from the current business ticket list.
+ * Computes actionable dashboard summary metrics from the current business ticket list.
  */
-export function computeQueueStats(tickets: Ticket[]): QueueStats {
+export function computeQueueStats(
+  tickets: Ticket[],
+  nowMs: number = Date.now()
+): QueueStats {
   const waiting = tickets.filter((t) => t.status === 'waiting');
   const servedOrCalled = tickets.filter(
     (t) => t.status === 'served' || t.status === 'called'
@@ -88,23 +90,49 @@ export function computeQueueStats(tickets: Ticket[]): QueueStats {
       ? Math.round(waitDurations.reduce((a, b) => a + b, 0) / waitDurations.length)
       : 0;
 
+  const peakWaitMinutes =
+    waitDurations.length > 0 ? Math.max(...waitDurations) : 0;
+
+  const activeWaitMins = waiting.map((t) =>
+    Math.max(0, Math.floor((nowMs - Date.parse(t.joined_at)) / 60000))
+  );
+  const longestWaitingMinutes =
+    activeWaitMins.length > 0 ? Math.max(...activeWaitMins) : 0;
+
+  const skippedOrLeftCount = tickets.filter(
+    (t) => t.status === 'skipped' || t.status === 'left'
+  ).length;
+
   const { avgPaceMin, estWaitMin } = computeRollingEtaMinutes(tickets, waiting.length);
 
   return {
     waitingCount: waiting.length,
     servedTodayCount: tickets.filter((t) => t.status === 'served').length,
+    skippedOrLeftCount,
     avgPaceMinutes: avgPaceMin,
     avgWaitMinutes,
+    longestWaitingMinutes,
+    peakWaitMinutes,
     estTotalWaitMinutes: estWaitMin,
   };
 }
 
 /**
- * Formats an elapsed duration such as "08m" or "1m ago".
+ * Formats an elapsed duration such as "08m" or "<1m".
  */
 export function formatElapsedCompact(iso: string, nowMs: number = Date.now()): string {
   const diffSec = Math.max(0, Math.floor((nowMs - Date.parse(iso)) / 1000));
   const mins = Math.floor(diffSec / 60);
   if (mins < 1) return '<1m';
   return `${String(mins).padStart(2, '0')}m`;
+}
+
+/**
+ * Formats a live mm:ss serving timer (e.g. "01:14").
+ */
+export function formatElapsedTimer(iso: string, nowMs: number = Date.now()): string {
+  const totalSec = Math.max(0, Math.floor((nowMs - Date.parse(iso)) / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
