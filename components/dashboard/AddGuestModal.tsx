@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase';
-import { formatTicketCode } from '@/lib/queue';
+import { formatPartyNote, formatTicketCode, PARTY_SIZE_OPTIONS } from '@/lib/queue';
 import type { Ticket } from '@/lib/types';
 import { Keycap } from '@/components/ui/Keycap';
 
@@ -27,6 +27,7 @@ export function AddGuestModal({
   onCreated,
 }: AddGuestModalProps) {
   const [name, setName] = useState('');
+  const [partySize, setPartySize] = useState<string>(PARTY_SIZE_OPTIONS[0]);
   const [note, setNote] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -61,7 +62,7 @@ export function AddGuestModal({
       const { data, error: rpcErr } = await supabase.rpc('create_queuelet_ticket', {
         p_business_id: businessId,
         p_customer_name: cleanName,
-        p_note: note.trim() || null,
+        p_note: formatPartyNote(partySize, note),
         p_phone: phone.trim() || null,
         p_source: 'walk-in',
       });
@@ -80,19 +81,19 @@ export function AddGuestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[480px] rounded-[20px] border border-[var(--border-tactile)] bg-[var(--bg-card)] p-7 shadow-[var(--shadow-float)]"
+        className="w-full max-w-[460px] rounded-[6px] border border-[var(--border-tactile)] bg-[var(--bg-card)] p-6 shadow-[var(--shadow-float)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
-            <p className="font-mono text-[10px] font-bold tracking-wider text-[var(--text-accent)]">
-              MANUAL REGISTRATION
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
+              Walk-in Registration
             </p>
-            <h2 className="mt-1 font-display text-[22px] font-bold text-[var(--text-ink)]">
+            <h2 className="mt-1 font-display text-[20px] font-bold text-[var(--text-ink)]">
               Add Walk-in Guest
             </h2>
           </div>
@@ -100,59 +101,86 @@ export function AddGuestModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="inline-flex items-center gap-1.5 rounded-lg p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[4px] p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
           >
             <Keycap>Esc</Keycap>
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 flex items-center justify-between rounded-[10px] bg-[var(--bg-accent-soft)] px-3.5 py-2.5 font-mono text-[11px] font-bold text-[var(--text-accent)]">
-          <span>AUTO-ASSIGNING TICKET {nextCode}</span>
-          <span className="font-medium">POSITION #{nextPosition}</span>
+        <div className="mt-4 flex items-center justify-between rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3.5 py-2 font-mono text-[11px] font-bold text-[var(--text-ink)]">
+          <span>NEXT TICKET: {nextCode}</span>
+          <span className="text-[var(--text-stone)]">POS #{nextPosition}</span>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label
-              htmlFor="walkin-name"
-              className="block text-[13px] font-semibold text-[var(--text-ink)]"
-            >
-              Guest name
-            </label>
-            <input
-              id="walkin-name"
-              type="text"
-              autoFocus
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ayesha Siddiqui"
-              className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
-            />
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[1fr_150px]">
+            <div>
+              <label
+                htmlFor="walkin-name"
+                className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+              >
+                Guest name
+              </label>
+              <input
+                id="walkin-name"
+                type="text"
+                autoFocus
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ayesha Siddiqui"
+                className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 text-[14px] font-medium text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="walkin-party"
+                className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+              >
+                Party size
+              </label>
+              <div className="relative mt-1.5">
+                <select
+                  id="walkin-party"
+                  required
+                  value={partySize}
+                  onChange={(e) => setPartySize(e.target.value)}
+                  className="h-11 w-full appearance-none rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] pl-3 pr-8 text-[14px] font-medium text-[var(--text-ink)] focus:border-[var(--border-accent)] focus:outline-none cursor-pointer"
+                >
+                  {PARTY_SIZE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-[var(--text-stone)]" />
+              </div>
+            </div>
           </div>
 
           <div>
             <label
               htmlFor="walkin-note"
-              className="block text-[13px] font-semibold text-[var(--text-ink)]"
+              className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
             >
-              Party size / Note (optional)
+              Note (optional)
             </label>
             <input
               id="walkin-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Family of 4, indoor table"
-              className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+              placeholder="e.g. Indoor table, Karak Chai"
+              className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="walkin-phone"
-              className="block text-[13px] font-semibold text-[var(--text-ink)]"
+              className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
             >
               Phone (optional)
             </label>
@@ -162,12 +190,12 @@ export function AddGuestModal({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+92 300 1234567"
-              className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-[10px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
+            <div className="rounded-[4px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
               {error}
             </div>
           )}
@@ -176,16 +204,16 @@ export function AddGuestModal({
             <button
               type="button"
               onClick={onClose}
-              className="tactile-btn h-12 rounded-[11px] px-5 text-[14px] font-semibold text-[var(--text-ink)] cursor-pointer"
+              className="tactile-btn h-11 rounded-[4px] px-4 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="tactile-accent inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[11px] px-4 text-[14px] font-bold disabled:opacity-60 cursor-pointer"
+              className="tactile-accent inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[4px] px-4 text-[13px] font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
             >
-              <span>{submitting ? 'Adding...' : 'Add to Waiting Line →'}</span>
+              <span>{submitting ? 'Adding...' : 'Add Guest →'}</span>
               <Keycap variant="accent">Enter</Keycap>
             </button>
           </div>

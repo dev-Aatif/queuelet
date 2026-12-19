@@ -144,30 +144,30 @@ export function OnboardingForm() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Respectable Header Bar */}
-      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3.5 sm:px-10">
+      {/* Precision Header Bar */}
+      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <LogoMark size={30} />
-            <span className="font-display text-[19px] font-bold tracking-tight text-[var(--text-ink)]">
+            <LogoMark size={28} />
+            <span className="font-display text-[17px] font-bold tracking-tight text-[var(--text-ink)]">
               Queuelet
             </span>
             <span className="hidden h-4 w-[1px] bg-[var(--border-tactile)] sm:inline-block" />
-            <span className="hidden text-[13px] font-medium text-[var(--text-stone)] sm:inline">
-              Digital queues for local businesses
+            <span className="hidden font-mono text-[11px] uppercase tracking-wider text-[var(--text-stone)] sm:inline">
+              Digital Queue System
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/join"
-              className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+              className="tactile-btn inline-flex items-center rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
             >
               Join with code
             </Link>
 
             {userEmail ? (
-              <div className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-3 py-1.5 text-[12px] text-[var(--text-stone)]">
+              <div className="inline-flex items-center gap-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-3 py-1.5 text-[12px] text-[var(--text-stone)]">
                 <span className="max-w-[140px] truncate font-mono text-[11px]">{userEmail}</span>
                 <button
                   type="button"
@@ -182,7 +182,7 @@ export function OnboardingForm() {
               <button
                 type="button"
                 onClick={() => setAuthOpen(true)}
-                className="tactile-btn rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
+                className="tactile-btn rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
               >
                 Sign in
               </button>
@@ -195,140 +195,148 @@ export function OnboardingForm() {
 
       {/* Center Stage */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[560px] rounded-[20px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-6 shadow-[var(--shadow-float)] sm:px-10 sm:py-9">
-          <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-[var(--text-ink)]">
-            Name your space.
-          </h1>
-          <p className="mt-1.5 text-[14px] text-[var(--text-stone)]">
-            Spin up a live waiting line, counter QR, and manual join code — zero app download for customers.
-          </p>
+        <div className="tactile-card w-full max-w-[540px] overflow-hidden rounded-[6px]">
+          <div className="h-2.5 w-full border-b border-[var(--border-hairline)] braun-grille opacity-70" />
 
-          <form onSubmit={handleLaunch} className="mt-6 space-y-5">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="business-name"
-                  className="text-[13px] font-semibold text-[var(--text-ink)]"
-                >
-                  Restaurant, café, or business name
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBusinessName('Chai Khana');
-                    setError(null);
+          <div className="p-6 sm:px-9 sm:py-8">
+            <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight text-[var(--text-ink)]">
+              Name your space
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--text-stone)]">
+              Creates your live counter display, QR code, and manual join code.
+            </p>
+
+            <form onSubmit={handleLaunch} className="mt-6 space-y-5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="business-name"
+                    className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]"
+                  >
+                    Restaurant, café, or business name
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBusinessName('Chai Khana');
+                      setError(null);
+                    }}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-accent)] hover:underline cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    Sample
+                  </button>
+                </div>
+                <input
+                  id="business-name"
+                  type="text"
+                  autoFocus
+                  value={businessName}
+                  onChange={(e) => {
+                    setBusinessName(e.target.value);
+                    if (error) setError(null);
                   }}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-accent)] hover:underline cursor-pointer"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  Use sample
-                </button>
+                  placeholder="e.g. Chai Khana, Bundu Khan, Dr. Tariq Clinic"
+                  className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] font-semibold text-[var(--text-ink)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                />
               </div>
-              <input
-                id="business-name"
-                type="text"
-                autoFocus
-                value={businessName}
-                onChange={(e) => {
-                  setBusinessName(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="e.g. Chai Khana, Bundu Khan, Dr. Tariq Clinic"
-                className="mt-1.5 h-[50px] w-full rounded-[10px] border-[1.5px] border-[var(--border-accent)] bg-[var(--bg-paper)] px-4 text-[15px] font-semibold text-[var(--text-ink)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </div>
 
-            {/* Auto-generated Link & Manual Join Code Preview Tray */}
-            <div className="grid grid-cols-1 gap-3 rounded-[12px] bg-[var(--bg-inset)] px-4 py-3 sm:grid-cols-2 sm:gap-0">
-              <div className="sm:pr-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  DIRECT LINK
+              {/* Recessed Readout Well */}
+              <div className="grid grid-cols-1 gap-3 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-4 py-3 sm:grid-cols-2 sm:gap-0">
+                <div className="sm:pr-4">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                    Direct URL
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-[12px] font-bold text-[var(--text-ink)]">
+                    /j/{previewSlug}
+                  </p>
+                </div>
+                <div className="sm:border-l sm:border-[var(--border-tactile)] sm:pl-4">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                    Manual Join Code
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-[12px] font-bold text-[var(--text-accent)]">
+                    {previewCode}
+                  </p>
+                </div>
+              </div>
+
+              {/* Category Switches */}
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                  Category
                 </p>
-                <p className="mt-0.5 truncate font-mono text-[12px] font-bold text-[var(--text-ink)]">
-                  queuelet.app/j/{previewSlug}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {CATEGORIES.map((item) => {
+                    const active = category === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCategory(item)}
+                        className={`rounded-[4px] px-3 py-1.5 text-[12px] transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--bg-ink)] font-semibold text-[var(--text-inverse)]'
+                            : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ticket Format Switches */}
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+                  Ticket Number Format
                 </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {TICKET_FORMATS.map((fmt) => {
+                    const active = ticketPrefix === fmt.prefix;
+                    return (
+                      <button
+                        key={fmt.label}
+                        type="button"
+                        onClick={() => setTicketPrefix(fmt.prefix)}
+                        className={`rounded-[4px] px-3 py-1.5 font-mono text-[12px] transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--bg-ink)] font-bold text-[var(--text-inverse)]'
+                            : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
+                        }`}
+                      >
+                        {fmt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="sm:border-l sm:border-[var(--border-tactile)] sm:pl-4">
-                <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-                  MANUAL JOIN CODE
-                </p>
-                <p className="mt-0.5 truncate font-mono text-[12px] font-bold text-[var(--text-accent)]">
-                  {previewCode}
-                </p>
-              </div>
-            </div>
 
-            {/* Category Chips */}
-            <div>
-              <p className="text-[13px] font-semibold text-[var(--text-ink)]">Category</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {CATEGORIES.map((item) => {
-                  const active = category === item;
-                  return (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setCategory(item)}
-                      className={`rounded-[9px] px-3.5 py-2 text-[13px] transition cursor-pointer ${
-                        active
-                          ? 'bg-[var(--bg-ink)] font-semibold text-[var(--text-inverse)]'
-                          : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              {error && (
+                <div className="rounded-[4px] border border-[var(--text-rose)]/30 bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
+                  {error}
+                </div>
+              )}
 
-            {/* Ticket Format Chips */}
-            <div>
-              <p className="text-[13px] font-semibold text-[var(--text-ink)]">Ticket format</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {TICKET_FORMATS.map((fmt) => {
-                  const active = ticketPrefix === fmt.prefix;
-                  return (
-                    <button
-                      key={fmt.label}
-                      type="button"
-                      onClick={() => setTicketPrefix(fmt.prefix)}
-                      className={`rounded-[9px] px-3.5 py-1.5 font-mono text-[12px] transition cursor-pointer ${
-                        active
-                          ? 'bg-[var(--bg-ink)] font-bold text-[var(--text-inverse)]'
-                          : 'border border-[var(--border-tactile)] bg-[var(--bg-paper)] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)]'
-                      }`}
-                    >
-                      {fmt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {error && (
-              <div className="rounded-[10px] bg-[var(--bg-rose-soft)] px-4 py-2.5 text-[13px] text-[var(--text-rose)]">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="tactile-accent inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-bold disabled:opacity-60 cursor-pointer"
-            >
-              <span>{submitting ? 'Spinning up queue...' : 'Launch Live Queue'}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="tactile-accent inline-flex h-12 w-full items-center justify-center gap-2 rounded-[4px] text-[14px] font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
+              >
+                <span>{submitting ? 'Initializing queue...' : 'Launch Live Queue'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
         </div>
 
         {recentSlug && (
-          <div className="mt-5 flex items-center gap-2 text-[13px] text-[var(--text-stone)]">
-            <span>Recent queue:</span>
+          <div className="mt-5 flex items-center gap-2 font-mono text-[12px] text-[var(--text-stone)]">
+            <span>Recent:</span>
             <Link
               href={`/dashboard/${recentSlug}`}
-              className="rounded-md bg-[var(--bg-inset)] px-2.5 py-1 font-mono text-[12px] font-semibold text-[var(--text-ink)] hover:underline"
+              className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 font-semibold text-[var(--text-ink)] hover:border-[var(--border-accent)]"
             >
               /dashboard/{recentSlug} →
             </Link>

@@ -116,7 +116,7 @@ export function KioskClient({ slug }: { slug: string }) {
   if (loading || !business) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-2xl px-6 py-4 font-mono text-[13px] text-[var(--text-stone)]">
+        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
           {loading ? 'Loading Counter Kiosk...' : 'Queue not found.'}
         </div>
       </div>
@@ -127,8 +127,8 @@ export function KioskClient({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Respectable Top Bar */}
-      <header className="no-print border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3.5 sm:px-10">
+      {/* Precision Top Bar */}
+      <header className="no-print border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <LogoMark size={28} />
@@ -136,58 +136,62 @@ export function KioskClient({ slug }: { slug: string }) {
               Queuelet
             </span>
             <span className="h-4 w-[1px] bg-[var(--border-tactile)]" />
-            <span className="text-[13px] font-medium text-[var(--text-stone)]">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-stone)]">
               Counter Kiosk
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <ThemeToggle />
             <button
               type="button"
               onClick={() => window.print()}
-              className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Print Standee</span>
             </button>
             <Link
               href={`/dashboard/${business.slug}`}
-              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
             >
-              <span>Exit Kiosk</span>
+              <span>Exit</span>
               <Keycap>Esc</Keycap>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Centered Ticket-Style Kiosk Card */}
+      {/* Centered Braun Display Unit */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <div className="print-card flex w-full max-w-[540px] flex-col items-center rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-8 pb-8 pt-10 text-center shadow-[var(--shadow-float)] sm:px-12">
-          <LivePill
-            label={business.is_paused ? 'Queue Paused' : 'Open · No App Required'}
-            tone={business.is_paused ? 'amber' : 'mint'}
-          />
+        <div className="print-card tactile-card w-full max-w-[500px] overflow-hidden rounded-[8px]">
+          <div className="h-3 w-full border-b border-[var(--border-hairline)] braun-grille opacity-75" />
 
-          <h1 className="mt-5 font-display text-[32px] font-bold leading-tight text-[var(--text-ink)]">
-            {business.name}
-          </h1>
-          <p className="mt-1.5 text-[15px] text-[var(--text-stone)]">
-            Scan with your phone camera to grab a digital ticket
-          </p>
+          <div className="flex flex-col items-center px-8 pb-8 pt-8 text-center sm:px-10">
+            <LivePill
+              label={business.is_paused ? 'Paused' : 'Open · No App Required'}
+              tone={business.is_paused ? 'amber' : 'mint'}
+            />
 
-          <div className="my-7">
-            <QRViewfinder value={joinUrl} size={260} />
+            <h1 className="mt-4 font-display text-[30px] font-bold leading-tight text-[var(--text-ink)]">
+              {business.name}
+            </h1>
+            <p className="mt-1 text-[14px] text-[var(--text-stone)]">
+              Scan with your phone camera to join the digital line
+            </p>
+
+            <div className="my-7">
+              <QRViewfinder value={joinUrl} size={250} />
+            </div>
+
+            <div className="mb-5 w-full perforated-line" />
+
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums text-[var(--text-stone)]">
+              {String(stats.waitingCount).padStart(2, '0')} Waiting &nbsp;·&nbsp; ~
+              {stats.estTotalWaitMinutes}m Wait &nbsp;·&nbsp; Code:{' '}
+              <span className="text-[var(--text-accent)]">{business.join_code}</span>
+            </p>
           </div>
-
-          <div className="mb-5 w-full perforated-line" />
-
-          <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--text-stone)]">
-            {String(stats.waitingCount).padStart(2, '0')} WAITING &nbsp;·&nbsp; ~
-            {stats.estTotalWaitMinutes}M WAIT &nbsp;·&nbsp; NO QR? CODE:{' '}
-            <span className="font-bold text-[var(--text-accent)]">{business.join_code}</span>
-          </p>
         </div>
 
         <MadeInPakistanFooter compact />

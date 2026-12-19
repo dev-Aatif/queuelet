@@ -16,12 +16,18 @@ import {
   QrCode,
   RotateCcw,
   Search,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { getSupabaseClient, hasSupabaseEnv } from '@/lib/supabase';
-import { computeQueueStats, formatElapsedCompact, formatElapsedTimer } from '@/lib/queue';
+import {
+  computeQueueStats,
+  formatElapsedCompact,
+  formatElapsedTimer,
+  parsePartyNote,
+} from '@/lib/queue';
 import { playNewGuestPop, unlockAudio } from '@/lib/sound';
 import type { Business, Ticket, TicketStatus } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
@@ -138,7 +144,6 @@ export function DashboardClient({ slug }: { slug: string }) {
     };
   }, [slug]);
 
-  // Realtime subscription to business & tickets
   useEffect(() => {
     if (!business?.id || !hasSupabaseEnv()) return;
 
@@ -470,14 +475,8 @@ export function DashboardClient({ slug }: { slug: string }) {
 
       const supabase = getSupabaseClient();
       await Promise.all([
-        supabase
-          .from('queuelet_tickets')
-          .update({ ticket_number: numB })
-          .eq('id', current.id),
-        supabase
-          .from('queuelet_tickets')
-          .update({ ticket_number: numA })
-          .eq('id', adjacent.id),
+        supabase.from('queuelet_tickets').update({ ticket_number: numB }).eq('id', current.id),
+        supabase.from('queuelet_tickets').update({ ticket_number: numA }).eq('id', adjacent.id),
       ]);
     },
     [waitingTickets]
@@ -522,7 +521,7 @@ export function DashboardClient({ slug }: { slug: string }) {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-paper)]">
-        <div className="tactile-card rounded-2xl px-6 py-4 font-mono text-[13px] text-[var(--text-stone)]">
+        <div className="tactile-card rounded-[6px] px-6 py-4 font-mono text-[12px] uppercase tracking-wider text-[var(--text-stone)]">
           Loading queue...
         </div>
       </div>
@@ -532,16 +531,16 @@ export function DashboardClient({ slug }: { slug: string }) {
   if (error || !business) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg-paper)] px-4">
-        <div className="tactile-card max-w-md rounded-2xl p-6 text-center">
-          <h1 className="font-display text-[22px] font-bold text-[var(--text-ink)]">
+        <div className="tactile-card max-w-md rounded-[6px] p-6 text-center">
+          <h1 className="font-display text-[20px] font-bold text-[var(--text-ink)]">
             Queue unavailable
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--text-stone)]">
+          <p className="mt-2 text-[13px] text-[var(--text-stone)]">
             {error ?? 'Could not find this workspace.'}
           </p>
           <Link
             href="/"
-            className="tactile-accent mt-5 inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-[14px] font-bold"
+            className="tactile-accent mt-5 inline-flex items-center justify-center rounded-[4px] px-5 py-2.5 text-[13px] font-bold uppercase tracking-wide"
           >
             Create a new queue →
           </Link>
@@ -553,6 +552,7 @@ export function DashboardClient({ slug }: { slug: string }) {
   const joinUrl = `${origin}/j/${business.slug}`;
   const upNext = waitingTickets[0] ?? null;
   const canReorder = activeTab === 'waiting' && searchQuery.trim().length === 0;
+  const nowServingNote = nowServing ? parsePartyNote(nowServing.note) : null;
 
   async function handleCopyLink() {
     try {
@@ -577,10 +577,9 @@ export function DashboardClient({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Respectable 2-Zone Header Bar */}
+      {/* Precision 2-Zone Header */}
       <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3 sm:px-10">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-          {/* Left Zone: Brand + Business Identity + Clean Status */}
           <div className="flex flex-wrap items-center gap-3.5">
             <Link href="/" className="inline-flex items-center gap-2.5">
               <LogoMark size={28} />
@@ -601,17 +600,17 @@ export function DashboardClient({ slug }: { slug: string }) {
                   tone={business.is_paused ? 'amber' : 'mint'}
                 />
                 {realtimeStatus !== 'SYNCED' && (
-                  <LivePill label="Reconnecting…" tone="amber" />
+                  <LivePill label="Reconnecting" tone="amber" />
                 )}
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-stone)]">
+              <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[var(--text-stone)]">
                 <span>{business.category}</span>
                 <span>·</span>
                 <button
                   type="button"
                   onClick={handleCopyCode}
                   title="Copy manual join code"
-                  className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--text-ink)] hover:text-[var(--text-accent)] cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold text-[var(--text-ink)] hover:text-[var(--text-accent)] cursor-pointer"
                 >
                   <span>Code: {business.join_code}</span>
                   {copiedCode ? (
@@ -624,7 +623,6 @@ export function DashboardClient({ slug }: { slug: string }) {
             </div>
           </div>
 
-          {/* Right Zone: Utility Cluster + Primary Action */}
           <div className="flex flex-wrap items-center gap-2">
             <ThemeToggle />
 
@@ -636,14 +634,14 @@ export function DashboardClient({ slug }: { slug: string }) {
               }}
               title={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
               aria-label={soundEnabled ? 'Mute desk sound' : 'Enable desk sound'}
-              className="tactile-btn inline-flex h-[34px] w-[34px] items-center justify-center rounded-[10px] text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+              className="tactile-btn inline-flex h-[32px] w-[32px] items-center justify-center rounded-[4px] text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
 
             <Link
               href={`/kiosk/${business.slug}`}
-              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
             >
               <QrCode className="h-3.5 w-3.5" />
               <span>Kiosk</span>
@@ -653,7 +651,7 @@ export function DashboardClient({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={handleTogglePause}
-              className="tactile-btn inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
             >
               {business.is_paused ? (
                 <>
@@ -674,7 +672,7 @@ export function DashboardClient({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={() => setAddModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--bg-ink)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-inverse)] shadow-[var(--shadow-tactile)] transition active:translate-y-[1px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-ink)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-inverse)] shadow-[var(--shadow-tactile)] transition active:translate-y-[1px] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Walk-in</span>
@@ -684,36 +682,36 @@ export function DashboardClient({ slug }: { slug: string }) {
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Workspace */}
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 sm:px-10">
         {business.is_paused && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--border-amber)] bg-[var(--bg-amber-soft)] px-5 py-3 text-[var(--text-amber)]">
-            <div className="flex items-center gap-2.5 text-[13px] font-medium">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--border-amber)] bg-[var(--bg-amber-soft)] px-4 py-2.5 text-[var(--text-amber)]">
+            <div className="flex items-center gap-2 text-[13px] font-medium">
               <span className="h-2 w-2 rounded-full bg-[var(--border-amber)]" />
               <span>
-                Queue is paused — new QR and manual code check-ins are temporarily held.
+                Queue paused — new QR and code check-ins are temporarily held.
               </span>
             </div>
             <button
               type="button"
               onClick={handleTogglePause}
-              className="rounded-lg border border-[var(--border-amber)] bg-[var(--bg-card)] px-3 py-1 font-mono text-[12px] font-bold text-[var(--text-ink)] cursor-pointer"
+              className="rounded-[4px] border border-[var(--border-amber)] bg-[var(--bg-card)] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-ink)] cursor-pointer"
             >
-              Resume Queue
+              Resume
             </button>
           </div>
         )}
 
-        {/* Prominent 4-Stat Strip */}
+        {/* Braun Instrument Strip: 4-Column Hairline Grid */}
         <section
-          aria-label="Queue statistics"
-          className="mb-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4"
+          aria-label="Queue telemetry"
+          className="tactile-card mb-6 grid grid-cols-2 divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[6px] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
         >
-          <div className="tactile-card rounded-[14px] p-4">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              WAITING NOW
+          <div className="p-4 sm:px-5">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Waiting Now
             </p>
-            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+            <p className="mt-1.5 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {String(stats.waitingCount).padStart(2, '0')}
             </p>
             <p className="mt-2 text-[12px] text-[var(--text-stone)]">
@@ -721,7 +719,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                 <>
                   Longest wait:{' '}
                   <span
-                    className={`font-mono font-semibold ${
+                    className={`font-mono font-bold ${
                       stats.longestWaitingMinutes >= 20
                         ? 'text-[var(--text-rose)]'
                         : stats.longestWaitingMinutes >= 10
@@ -738,70 +736,78 @@ export function DashboardClient({ slug }: { slug: string }) {
             </p>
           </div>
 
-          <div className="tactile-card rounded-[14px] p-4">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              EST. WAIT (BACK OF LINE)
+          <div className="border-l border-[var(--border-hairline)] p-4 sm:px-5 lg:border-l-0">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Est. Wait (Back)
             </p>
-            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+            <p className="mt-1.5 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {stats.estTotalWaitMinutes}m
             </p>
             <p className="mt-2 text-[12px] text-[var(--text-stone)]">
-              Pace: <span className="font-mono font-semibold">~{stats.avgPaceMinutes}m</span> / guest
+              Pace: <span className="font-mono font-bold">~{stats.avgPaceMinutes}m</span> / guest
             </p>
           </div>
 
-          <div className="tactile-card rounded-[14px] p-4">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              SERVED TODAY
+          <div className="p-4 sm:px-5">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Served Today
             </p>
-            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+            <p className="mt-1.5 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {String(stats.servedTodayCount).padStart(2, '0')}
             </p>
             <p className="mt-2 text-[12px] text-[var(--text-stone)]">
-              {stats.skippedOrLeftCount} skipped / left · {qrCount} QR / {manualOrWalkinCount} manual
+              {stats.skippedOrLeftCount} skipped/left · {qrCount} QR / {manualOrWalkinCount} manual
             </p>
           </div>
 
-          <div className="tactile-card rounded-[14px] p-4">
-            <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
-              AVG. WAIT
+          <div className="border-l border-[var(--border-hairline)] p-4 sm:px-5 lg:border-l-0">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
+              Avg. Wait
             </p>
-            <p className="mt-1 font-display text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
+            <p className="mt-1.5 font-mono text-[30px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {String(stats.avgWaitMinutes).padStart(2, '0')}m
             </p>
             <p className="mt-2 text-[12px] text-[var(--text-stone)]">
-              Peak today: <span className="font-mono font-semibold">{stats.peakWaitMinutes}m</span>
+              Peak today: <span className="font-mono font-bold">{stats.peakWaitMinutes}m</span>
             </p>
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_340px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
           {/* Left Column */}
           <div className="space-y-6">
-            {/* Now Serving Ticket-Stub Card */}
-            <section className="tactile-card overflow-hidden rounded-[16px] px-6 pb-4 pt-5">
+            {/* Now Serving Faceplate */}
+            <section className="tactile-card overflow-hidden rounded-[6px] px-6 pb-4 pt-5">
               <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-accent-soft)] px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-[var(--text-accent)]">
+                <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--border-accent)] bg-[var(--bg-accent-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-accent)]" />
-                  NOW SERVING
+                  Now Serving
                 </span>
-                <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--text-stone)]">
+
+                {/* Recessed LCD Timer Well */}
+                <span className="rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--text-ink)]">
                   {nowServing?.called_at
-                    ? `Serving for ${formatElapsedTimer(nowServing.called_at, nowMs)}`
-                    : 'Counter ready'}
+                    ? `SERVING ${formatElapsedTimer(nowServing.called_at, nowMs)}`
+                    : 'COUNTER READY'}
                 </span>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-5">
                 {nowServing ? (
                   <div>
-                    <div className="flex flex-wrap items-baseline gap-3.5">
+                    <div className="flex flex-wrap items-baseline gap-3">
                       <span className="font-mono text-[38px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                         {nowServing.ticket_code}
                       </span>
-                      <span className="font-display text-[26px] font-bold leading-tight text-[var(--text-ink)]">
+                      <span className="font-display text-[24px] font-bold leading-tight text-[var(--text-ink)]">
                         {nowServing.customer_name}
                       </span>
+                      {nowServingNote?.partyLabel && (
+                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--text-ink)]">
+                          <Users className="h-3 w-3 text-[var(--text-stone)]" />
+                          {nowServingNote.partyLabel}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1.5 text-[13px] text-[var(--text-stone)]">
                       {nowServing.source === 'qr'
@@ -810,18 +816,18 @@ export function DashboardClient({ slug }: { slug: string }) {
                         ? 'Manual Code'
                         : 'Walk-in'}
                       {' · '}Waited {formatElapsedCompact(nowServing.joined_at, nowMs)}
-                      {nowServing.note ? ` · ${nowServing.note}` : ''}
+                      {nowServingNote?.extraNote ? ` · ${nowServingNote.extraNote}` : ''}
                     </p>
                   </div>
                 ) : (
                   <div>
-                    <p className="font-display text-[24px] font-bold text-[var(--text-ink)]">
-                      {upNext ? 'Ready for the next guest' : 'Counter is clear'}
+                    <p className="font-display text-[22px] font-bold text-[var(--text-ink)]">
+                      {upNext ? 'Ready for next guest' : 'Counter is clear'}
                     </p>
                     <p className="mt-1 text-[13px] text-[var(--text-stone)]">
                       {upNext
                         ? `${upNext.ticket_code} ${upNext.customer_name} is first in line.`
-                        : 'Share your counter QR or add a walk-in guest to begin.'}
+                        : 'Share your counter QR or add a walk-in guest.'}
                     </p>
                   </div>
                 )}
@@ -831,13 +837,13 @@ export function DashboardClient({ slug }: { slug: string }) {
                     type="button"
                     disabled={busyAction || (!upNext && !nowServing)}
                     onClick={handleCallNext}
-                    className="tactile-accent inline-flex items-center gap-2.5 rounded-[12px] px-5 py-3 text-[14px] font-bold disabled:opacity-45 cursor-pointer"
+                    className="tactile-accent inline-flex items-center gap-2 rounded-[4px] px-4 py-2.5 text-[13px] font-bold uppercase tracking-wide disabled:opacity-45 cursor-pointer"
                   >
                     <span>
                       {upNext
                         ? 'Call Next →'
                         : nowServing
-                        ? 'Complete Current ✓'
+                        ? 'Complete ✓'
                         : 'Call Next →'}
                     </span>
                     <Keycap variant="accent">Space</Keycap>
@@ -849,7 +855,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                       disabled={busyAction}
                       onClick={handleCompleteCurrent}
                       title="Mark current guest served without calling next"
-                      className="tactile-btn inline-flex items-center gap-1 rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-mint)] cursor-pointer"
+                      className="tactile-btn inline-flex items-center gap-1 rounded-[4px] px-3 py-2 text-[12px] font-semibold text-[var(--text-mint)] cursor-pointer"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>Done</span>
@@ -863,7 +869,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                         disabled={busyAction}
                         onClick={handleRecallCurrent}
                         title="Re-ping customer's phone"
-                        className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3 py-2.5 text-[13px] font-semibold text-[var(--text-ink)] cursor-pointer"
+                        className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-3 py-2 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
                       >
                         <BellRing className="h-3.5 w-3.5" />
                         <span>Recall</span>
@@ -873,7 +879,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                         type="button"
                         disabled={busyAction}
                         onClick={() => handleSkipTicket(nowServing)}
-                        className="tactile-btn rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                        className="tactile-btn rounded-[4px] px-3 py-2 text-[12px] font-semibold text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
                       >
                         Skip
                       </button>
@@ -884,29 +890,28 @@ export function DashboardClient({ slug }: { slug: string }) {
 
               <div className="my-4 perforated-line" />
 
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                <span className="font-medium text-[var(--text-stone)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                <span className="font-bold text-[var(--text-stone)]">
                   {upNext
-                    ? `NEXT UP: ${upNext.ticket_code} ${upNext.customer_name.toUpperCase()}`
-                    : 'NEXT UP: NONE IN LINE'}
+                    ? `Next: ${upNext.ticket_code} ${upNext.customer_name}`
+                    : 'Next: None in line'}
                 </span>
                 <span className="text-[var(--text-muted)]">
-                  PACE: {stats.avgPaceMinutes}M / GUEST
+                  Pace: {stats.avgPaceMinutes}m / guest
                 </span>
               </div>
             </section>
 
-            {/* Granular Queue List Card */}
-            <section className="tactile-card overflow-hidden rounded-[16px]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3.5">
-                {/* Filter Tabs */}
-                <div className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--bg-inset)] p-1">
+            {/* Granular Queue List */}
+            <section className="tactile-card overflow-hidden rounded-[6px]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3">
+                <div className="inline-flex items-center gap-0.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-0.5">
                   <button
                     type="button"
                     onClick={() => setActiveTab('waiting')}
-                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                    className={`rounded-[3px] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
                       activeTab === 'waiting'
-                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] border border-[var(--border-hairline)]'
                         : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
                     }`}
                   >
@@ -915,9 +920,9 @@ export function DashboardClient({ slug }: { slug: string }) {
                   <button
                     type="button"
                     onClick={() => setActiveTab('served')}
-                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                    className={`rounded-[3px] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
                       activeTab === 'served'
-                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] border border-[var(--border-hairline)]'
                         : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
                     }`}
                   >
@@ -926,9 +931,9 @@ export function DashboardClient({ slug }: { slug: string }) {
                   <button
                     type="button"
                     onClick={() => setActiveTab('inactive')}
-                    className={`rounded-[7px] px-3 py-1 text-[12px] font-semibold transition cursor-pointer ${
+                    className={`rounded-[3px] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
                       activeTab === 'inactive'
-                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] shadow-xs'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-ink)] border border-[var(--border-hairline)]'
                         : 'text-[var(--text-stone)] hover:text-[var(--text-ink)]'
                     }`}
                   >
@@ -936,16 +941,15 @@ export function DashboardClient({ slug }: { slug: string }) {
                   </button>
                 </div>
 
-                {/* Search Box */}
                 {tickets.length > 0 && (
-                  <div className="relative w-full sm:w-56">
+                  <div className="relative w-full sm:w-52">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Filter name or #ticket…"
-                      className="h-8 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] pl-8 pr-3 text-[12px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+                      className="h-8 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] pl-8 pr-3 text-[12px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
                     />
                   </div>
                 )}
@@ -955,20 +959,20 @@ export function DashboardClient({ slug }: { slug: string }) {
                 <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                   {searchQuery.trim() ? (
                     <>
-                      <p className="font-display text-[16px] font-bold text-[var(--text-ink)]">
+                      <p className="font-display text-[15px] font-bold text-[var(--text-ink)]">
                         No matching guests
                       </p>
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="mt-2 text-[13px] font-semibold text-[var(--text-accent)] hover:underline cursor-pointer"
+                        className="mt-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-accent)] hover:underline cursor-pointer"
                       >
                         Clear filter
                       </button>
                     </>
                   ) : activeTab === 'waiting' ? (
                     <>
-                      <p className="font-display text-[17px] font-bold text-[var(--text-ink)]">
+                      <p className="font-display text-[16px] font-bold text-[var(--text-ink)]">
                         Waiting line is empty
                       </p>
                       <p className="mt-1 max-w-sm text-[13px] text-[var(--text-stone)]">
@@ -979,7 +983,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                           href={`/j/${business.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-semibold text-[var(--text-ink)]"
+                          className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-4 py-2 text-[12px] font-semibold text-[var(--text-ink)]"
                         >
                           <span>Open customer tab</span>
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -987,10 +991,10 @@ export function DashboardClient({ slug }: { slug: string }) {
                         <button
                           type="button"
                           onClick={() => setAddModalOpen(true)}
-                          className="tactile-accent inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-bold cursor-pointer"
+                          className="tactile-accent inline-flex items-center gap-1.5 rounded-[4px] px-4 py-2 text-[12px] font-bold uppercase tracking-wide cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          <span>Add Walk-in</span>
+                          <span>Walk-in</span>
                         </button>
                       </div>
                     </>
@@ -1006,6 +1010,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                 <div className="divide-y divide-[var(--border-hairline)]">
                   {filteredRows.map((ticket, index) => {
                     const isUpNext = activeTab === 'waiting' && index === 0 && !searchQuery.trim();
+                    const parsed = parsePartyNote(ticket.note);
                     const waitMins = Math.max(
                       0,
                       Math.floor((nowMs - Date.parse(ticket.joined_at)) / 60000)
@@ -1027,7 +1032,7 @@ export function DashboardClient({ slug }: { slug: string }) {
                     return (
                       <div
                         key={ticket.id}
-                        className={`relative flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${
+                        className={`relative flex flex-wrap items-center justify-between gap-3 px-5 py-3 ${
                           isUpNext
                             ? 'border-l-[3px] border-l-[var(--bg-accent)] bg-[var(--bg-upnext)] pl-[17px]'
                             : 'bg-[var(--bg-card)]'
@@ -1035,31 +1040,35 @@ export function DashboardClient({ slug }: { slug: string }) {
                       >
                         <div className="flex flex-wrap items-center gap-3">
                           {activeTab === 'waiting' && (
-                            <span className="w-5 font-mono text-[12px] font-medium tabular-nums text-[var(--text-muted)]">
+                            <span className="w-5 font-mono text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
                               {String(index + 1).padStart(2, '0')}
                             </span>
                           )}
-                          <span className="min-w-[64px] font-mono text-[14px] font-bold tabular-nums text-[var(--text-ink)]">
+                          <span className="min-w-[62px] font-mono text-[14px] font-bold tabular-nums text-[var(--text-ink)]">
                             {ticket.ticket_code}
                           </span>
-                          <div>
-                            <span className="text-[14px] font-semibold text-[var(--text-ink)]">
-                              {ticket.customer_name}
+                          <span className="text-[14px] font-semibold text-[var(--text-ink)]">
+                            {ticket.customer_name}
+                          </span>
+                          {parsed.partyLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text-ink)]">
+                              <Users className="h-2.5 w-2.5 text-[var(--text-stone)]" />
+                              {parsed.partyLabel}
                             </span>
-                            {ticket.note && (
-                              <span className="ml-2 text-[12px] text-[var(--text-stone)]">
-                                · {ticket.note}
-                              </span>
-                            )}
-                          </div>
+                          )}
+                          {parsed.extraNote && (
+                            <span className="text-[12px] text-[var(--text-stone)]">
+                              · {parsed.extraNote}
+                            </span>
+                          )}
                           <span
-                            className={`rounded-[5px] px-2 py-0.5 font-mono text-[10px] font-medium ${
+                            className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                               isUpNext
                                 ? 'bg-[var(--bg-accent-soft)] text-[var(--text-accent)]'
                                 : 'bg-[var(--bg-inset)] text-[var(--text-stone)]'
                             }`}
                           >
-                            {isUpNext ? `UP NEXT · ${sourceLabel}` : sourceLabel}
+                            {isUpNext ? `Next · ${sourceLabel}` : sourceLabel}
                           </span>
                         </div>
 
@@ -1067,13 +1076,13 @@ export function DashboardClient({ slug }: { slug: string }) {
                           {activeTab === 'waiting' ? (
                             <>
                               <span
-                                className={`rounded-[6px] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${heatClass}`}
+                                className={`rounded-[3px] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${heatClass}`}
                               >
                                 {formatElapsedCompact(ticket.joined_at, nowMs)}
                               </span>
 
                               {canReorder && (
-                                <div className="inline-flex items-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-paper)]">
+                                <div className="inline-flex items-center rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-paper)]">
                                   <button
                                     type="button"
                                     disabled={index === 0}
@@ -1100,14 +1109,14 @@ export function DashboardClient({ slug }: { slug: string }) {
                               <button
                                 type="button"
                                 onClick={() => handleCallSpecific(ticket)}
-                                className="rounded-[8px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3 py-1 text-[12px] font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-accent)] cursor-pointer"
+                                className="rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-accent)] cursor-pointer"
                               >
                                 Call
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleSkipTicket(ticket)}
-                                className="rounded-[8px] px-2 py-1 text-[12px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                                className="rounded-[4px] px-2 py-1 text-[12px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
                               >
                                 Skip
                               </button>
@@ -1115,24 +1124,24 @@ export function DashboardClient({ slug }: { slug: string }) {
                                 type="button"
                                 onClick={() => handleRemoveTicket(ticket)}
                                 aria-label={`Remove ${ticket.customer_name}`}
-                                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-rose-soft)] hover:text-[var(--text-rose)] cursor-pointer"
+                                className="rounded-[4px] p-1 text-[var(--text-muted)] hover:bg-[var(--bg-rose-soft)] hover:text-[var(--text-rose)] cursor-pointer"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </>
                           ) : activeTab === 'served' ? (
-                            <span className="font-mono text-[11px] text-[var(--text-mint)]">
+                            <span className="font-mono text-[10px] font-bold uppercase text-[var(--text-mint)]">
                               Served
                             </span>
                           ) : (
                             <>
-                              <span className="font-mono text-[11px] uppercase text-[var(--text-muted)]">
+                              <span className="font-mono text-[10px] font-bold uppercase text-[var(--text-muted)]">
                                 {ticket.status}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleRequeueTicket(ticket)}
-                                className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-ink)] hover:border-[var(--border-accent)] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-ink)] hover:border-[var(--border-accent)] cursor-pointer"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 <span>Re-queue</span>
@@ -1150,51 +1159,54 @@ export function DashboardClient({ slug }: { slug: string }) {
 
           {/* Right Rail: Counter QR */}
           <aside className="space-y-5">
-            <div className="tactile-card flex flex-col items-center rounded-[16px] p-5 text-center">
-              <h2 className="font-display text-[16px] font-bold text-[var(--text-ink)]">
-                Counter QR
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[var(--text-stone)]">
-                No app needed · Code:{' '}
-                <span className="font-mono font-bold text-[var(--text-accent)]">
-                  {business.join_code}
-                </span>
-              </p>
+            <div className="tactile-card overflow-hidden rounded-[6px]">
+              <div className="h-2 w-full border-b border-[var(--border-hairline)] braun-grille opacity-70" />
+              <div className="flex flex-col items-center p-5 text-center">
+                <h2 className="font-display text-[15px] font-bold uppercase tracking-wide text-[var(--text-ink)]">
+                  Counter QR
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[var(--text-stone)]">
+                  Code:{' '}
+                  <span className="font-mono font-bold text-[var(--text-accent)]">
+                    {business.join_code}
+                  </span>
+                </p>
 
-              <div className="my-4">
-                <QRViewfinder value={joinUrl} size={184} />
-              </div>
+                <div className="my-4">
+                  <QRViewfinder value={joinUrl} size={180} />
+                </div>
 
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-[8px] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
-              >
-                <span className="truncate">/j/{business.slug}</span>
-                {copiedLink ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-mint)]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 shrink-0" />
-                )}
-              </button>
-
-              <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
-                <Link
-                  href={`/kiosk/${business.slug}`}
-                  className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
                 >
-                  <span>Kiosk View</span>
-                  <Keycap>Q</Keycap>
-                </Link>
-                <a
-                  href={`/j/${business.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
-                >
-                  <span>Test Join</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                  <span className="truncate">/j/{business.slug}</span>
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-mint)]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                </button>
+
+                <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
+                  <Link
+                    href={`/kiosk/${business.slug}`}
+                    className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[4px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
+                  >
+                    <span>Kiosk</span>
+                    <Keycap>Q</Keycap>
+                  </Link>
+                  <a
+                    href={`/j/${business.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tactile-btn inline-flex items-center justify-center gap-1.5 rounded-[4px] py-2 text-[12px] font-semibold text-[var(--text-ink)]"
+                  >
+                    <span>Test Join</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               </div>
             </div>
           </aside>
@@ -1205,12 +1217,12 @@ export function DashboardClient({ slug }: { slug: string }) {
 
       {/* 5-Second Undo Toast */}
       {undoToast && (
-        <div className="fixed right-5 bottom-5 z-40 flex items-center gap-3 rounded-[12px] border border-[var(--border-tactile)] bg-[var(--bg-ink)] px-4 py-2.5 text-[13px] font-medium text-[var(--text-inverse)] shadow-[var(--shadow-float)]">
+        <div className="fixed right-5 bottom-5 z-40 flex items-center gap-3 rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-ink)] px-4 py-2.5 text-[13px] font-medium text-[var(--text-inverse)] shadow-[var(--shadow-float)]">
           <span>{undoToast.label}</span>
           <button
             type="button"
             onClick={handleUndoToast}
-            className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-accent)] px-2.5 py-1 font-mono text-[11px] font-bold text-white cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-[3px] bg-[var(--bg-accent)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-white cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             Undo

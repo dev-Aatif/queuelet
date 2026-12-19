@@ -63,7 +63,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
           onSuccess(data.user.email ?? email.trim(), data.user.id);
           onClose();
         } else {
-          setMessage('Account created! Check your inbox if email confirmation is enabled.');
+          setMessage('Account created. Check your inbox if confirmation is enabled.');
         }
       }
     } catch (err) {
@@ -75,19 +75,19 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[440px] rounded-[20px] border border-[var(--border-tactile)] bg-[var(--bg-card)] p-7 shadow-[var(--shadow-float)]"
+        className="w-full max-w-[420px] rounded-[6px] border border-[var(--border-tactile)] bg-[var(--bg-card)] p-6 shadow-[var(--shadow-float)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
-            <p className="font-mono text-[10px] font-bold tracking-wider text-[var(--text-accent)]">
-              BUSINESS ACCOUNT (OPTIONAL)
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
+              Business Account (Optional)
             </p>
-            <h2 className="mt-1 font-display text-[22px] font-bold text-[var(--text-ink)]">
+            <h2 className="mt-1 font-display text-[20px] font-bold text-[var(--text-ink)]">
               {mode === 'signin' ? 'Sign in to Queuelet' : 'Create business account'}
             </h2>
           </div>
@@ -95,20 +95,16 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="inline-flex items-center gap-1.5 rounded-lg p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[4px] p-1 text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
           >
             <Keycap>Esc</Keycap>
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-2 text-[13px] text-[var(--text-stone)]">
-          Link your queues to a Supabase account—or skip signing in and launch immediately for live demos.
-        </p>
-
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="block text-[13px] font-semibold text-[var(--text-ink)]">
+            <label className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
               Email address
             </label>
             <input
@@ -117,12 +113,12 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="owner@chaikhana.pk"
-              className="mt-1.5 h-11 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-[13px] font-semibold text-[var(--text-ink)]">
+            <label className="block font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-stone)]">
               Password
             </label>
             <input
@@ -132,18 +128,18 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="mt-1.5 h-11 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
+              className="mt-1.5 h-11 w-full rounded-[4px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-[10px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
+            <div className="rounded-[4px] bg-[var(--bg-rose-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-rose)]">
               {error}
             </div>
           )}
 
           {message && (
-            <div className="rounded-[10px] bg-[var(--bg-mint-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-mint)]">
+            <div className="rounded-[4px] bg-[var(--bg-mint-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-mint)]">
               {message}
             </div>
           )}
@@ -151,7 +147,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
           <button
             type="submit"
             disabled={loading}
-            className="tactile-accent h-12 w-full rounded-[12px] text-[14px] font-bold disabled:opacity-60 cursor-pointer"
+            className="tactile-accent h-11 w-full rounded-[4px] text-[13px] font-bold uppercase tracking-wide disabled:opacity-60 cursor-pointer"
           >
             {loading
               ? 'Working...'
@@ -161,7 +157,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
           </button>
         </form>
 
-        <div className="mt-4 text-center text-[13px] text-[var(--text-stone)]">
+        <div className="mt-4 text-center text-[12px] text-[var(--text-stone)]">
           {mode === 'signin' ? (
             <>
               New to Queuelet?{' '}
