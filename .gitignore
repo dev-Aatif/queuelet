@@ -34,8 +34,11 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local audit reports
+# local audit reports & internal docs
 .audit/
+docs/
+*.md
+!README.md
 
 # vercel
 .vercel
