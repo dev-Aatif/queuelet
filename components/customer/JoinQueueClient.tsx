@@ -10,6 +10,7 @@ import type { Business, Ticket } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LivePill } from '@/components/ui/LivePill';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 export function JoinQueueClient({ slug }: { slug: string }) {
   const router = useRouter();
@@ -210,7 +211,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <LivePill
-              label={business.is_paused ? 'PAUSED' : 'OPEN'}
+              label={business.is_paused ? 'Paused' : 'Open'}
               tone={business.is_paused ? 'amber' : 'mint'}
             />
           </div>
@@ -243,7 +244,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
             <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
               AHEAD OF YOU
             </p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold text-[var(--text-ink)]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[var(--text-ink)]">
               {String(stats.waitingCount).padStart(2, '0')} guests
             </p>
           </div>
@@ -251,7 +252,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
             <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
               EST. WAIT
             </p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold text-[var(--text-ink)]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[var(--text-ink)]">
               ~{stats.estTotalWaitMinutes} min
             </p>
           </div>
@@ -284,7 +285,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
                   autoFocus
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Jordan Rivera"
+                  placeholder="Bilal Ahmed"
                   className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
                 />
               </div>
@@ -301,7 +302,7 @@ export function JoinQueueClient({ slug }: { slug: string }) {
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Oat flat white, party of 2"
+                  placeholder="e.g. Family of 4, Karak Chai"
                   className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
                 />
               </div>
@@ -323,10 +324,8 @@ export function JoinQueueClient({ slug }: { slug: string }) {
           )}
         </div>
 
-        <div className="mt-auto pt-8 text-center">
-          <p className="font-mono text-[10px] tracking-wider text-[var(--text-muted)]">
-            QUEUELET · ZERO-INSTALL DIGITAL TICKET
-          </p>
+        <div className="mt-auto">
+          <MadeInPakistanFooter compact />
         </div>
       </div>
     </div>

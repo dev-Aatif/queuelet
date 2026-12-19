@@ -11,6 +11,7 @@ import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LivePill } from '@/components/ui/LivePill';
 import { TicketTearLine } from '@/components/ui/TicketTearLine';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 export function TicketViewClient({ ticketId }: { ticketId: string }) {
   const [ticket, setTicket] = useState<Ticket | null>(null);
@@ -20,6 +21,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   const [leaving, setLeaving] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const prevStatusRef = useRef<string | null>(null);
+  const prevCalledAtRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +48,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
       if (!cancelled) {
         setTicket(typedTicket);
         prevStatusRef.current = typedTicket.status;
+        prevCalledAtRef.current = typedTicket.called_at;
       }
 
       const [{ data: biz }, { data: siblings }] = await Promise.all([
@@ -101,10 +104,17 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
                 .sort((a, b) => a.ticket_number - b.ticket_number)
             );
             if (upd.id === ticketId) {
-              if (prevStatusRef.current !== 'called' && upd.status === 'called') {
+              const becameCalled = prevStatusRef.current !== 'called' && upd.status === 'called';
+              const recalled =
+                upd.status === 'called' &&
+                upd.called_at !== null &&
+                prevCalledAtRef.current !== upd.called_at;
+
+              if (becameCalled || recalled) {
                 playCalledChime();
               }
               prevStatusRef.current = upd.status;
+              prevCalledAtRef.current = upd.called_at;
               setTicket(upd);
             }
           } else if (payload.eventType === 'DELETE' && payload.old) {
@@ -140,7 +150,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
   }, [allTickets, ticket]);
 
   const position = waitingAheadCount + 1;
-  const { estWaitMin } = useMemo(
+  const { avgPaceMin, estWaitMin } = useMemo(
     () => computeRollingEtaMinutes(allTickets, position),
     [allTickets, position]
   );
@@ -222,7 +232,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <LivePill label="CALLED NOW" tone="mint" />
+              <LivePill label="Called" tone="mint" />
             </div>
           </header>
 
@@ -274,6 +284,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             <p className="text-[13px] font-medium text-[var(--text-stone)]">
               Show <span className="font-mono font-bold">{ticket.ticket_code}</span> at pickup
             </p>
+            <MadeInPakistanFooter compact />
           </div>
         </div>
       </div>
@@ -344,7 +355,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <LivePill label="LIVE" tone="mint" />
+            <LivePill label="Live" tone="mint" />
           </div>
         </header>
 
@@ -356,7 +367,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
               <span className="text-[var(--text-muted)]">{business.join_code}</span>
             </div>
 
-            <p className="mt-3 text-center font-mono text-[54px] font-bold leading-none text-[var(--text-ink)]">
+            <p className="mt-3 text-center font-mono text-[54px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
               {ticket.ticket_code}
             </p>
             <p className="mt-2.5 text-center text-[13px] font-medium text-[var(--text-stone)]">
@@ -375,7 +386,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
                 <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
                   POSITION
                 </p>
-                <p className="mt-1 font-mono text-[32px] font-bold leading-none text-[var(--text-ink)]">
+                <p className="mt-1 font-mono text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                   #{String(position).padStart(2, '0')}
                 </p>
                 <p
@@ -391,11 +402,11 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
                 <p className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-stone)]">
                   EST. WAIT
                 </p>
-                <p className="mt-1 font-mono text-[32px] font-bold leading-none text-[var(--text-ink)]">
+                <p className="mt-1 font-mono text-[32px] font-bold leading-none tabular-nums text-[var(--text-ink)]">
                   ~{String(estWaitMin).padStart(2, '0')}m
                 </p>
                 <p className="mt-1.5 font-mono text-[11px] font-medium text-[var(--text-mint)]">
-                  AUTO-SYNCING
+                  ~{avgPaceMin}m / guest pace
                 </p>
               </div>
             </div>
@@ -442,6 +453,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
           >
             {leaving ? 'Leaving queue...' : 'Leave queue'}
           </button>
+          <MadeInPakistanFooter compact />
         </div>
       </div>
     </div>

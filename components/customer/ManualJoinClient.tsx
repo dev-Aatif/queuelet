@@ -9,6 +9,7 @@ import { unlockAudio } from '@/lib/sound';
 import type { Business, Ticket } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
 export function ManualJoinClient() {
   const router = useRouter();
@@ -119,12 +120,7 @@ export function ManualJoinClient() {
               Queuelet
             </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <span className="rounded-[6px] bg-[var(--bg-inset)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-stone)]">
-              NO-QR JOIN
-            </span>
-          </div>
+          <ThemeToggle />
         </header>
 
         {/* Heading */}
@@ -160,7 +156,7 @@ export function ManualJoinClient() {
                 }
                 setError(null);
               }}
-              placeholder="ROAST-CO"
+              placeholder="CHAI-KHANA"
               className="mt-1.5 h-[50px] w-full rounded-[10px] border-[1.5px] border-[var(--border-accent)] bg-[var(--bg-paper)] px-3.5 font-mono text-[18px] font-bold tracking-wide text-[var(--text-ink)] placeholder:font-medium placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
@@ -207,7 +203,7 @@ export function ManualJoinClient() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Jordan Rivera"
+              placeholder="Bilal Ahmed"
               className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
@@ -224,7 +220,7 @@ export function ManualJoinClient() {
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Oat flat white"
+              placeholder="Karak Chai, table for 2"
               className="mt-1.5 h-12 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[15px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
@@ -244,10 +240,8 @@ export function ManualJoinClient() {
           </button>
         </form>
 
-        <div className="mt-auto pt-8 text-center">
-          <p className="font-mono text-[10px] tracking-wider text-[var(--text-muted)]">
-            QUEUELET.APP/JOIN · ZERO-INSTALL
-          </p>
+        <div className="mt-auto">
+          <MadeInPakistanFooter compact />
         </div>
       </div>
     </div>
