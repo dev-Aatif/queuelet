@@ -159,6 +159,39 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
     waitingAheadCount === 0 ? 0.85 : Math.min(0.95, servedAheadCount / totalCohort);
   const filledSegments = Math.max(1, Math.min(5, Math.round(progressRatio * 5)));
 
+  async function handleAcknowledgeCalled() {
+    if (!ticket || acknowledged) return;
+    setAcknowledged(true);
+    if (!hasSupabaseEnv()) return;
+
+    const supabase = getSupabaseClient();
+    const ackChannel = supabase.channel(`dashboard-${ticket.business_id}`);
+    let cleaned = false;
+
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      void supabase.removeChannel(ackChannel);
+    };
+
+    const safetyTimer = setTimeout(cleanup, 4000);
+
+    ackChannel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        void ackChannel
+          .send({
+            type: 'broadcast',
+            event: 'guest_on_the_way',
+            payload: { ticketId: ticket.id, ticketCode: ticket.ticket_code },
+          })
+          .finally(() => {
+            clearTimeout(safetyTimer);
+            setTimeout(cleanup, 300);
+          });
+      }
+    });
+  }
+
   async function handleLeaveQueue() {
     if (!ticket || leaving) return;
     setLeaving(true);
@@ -280,7 +313,7 @@ export function TicketViewClient({ ticketId }: { ticketId: string }) {
             ) : (
               <button
                 type="button"
-                onClick={() => setAcknowledged(true)}
+                onClick={handleAcknowledgeCalled}
                 className="tactile-mint h-12 w-full rounded-[4px] text-[14px] font-bold uppercase tracking-wide cursor-pointer"
               >
                 I&apos;m heading over →

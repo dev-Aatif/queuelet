@@ -16,6 +16,8 @@ import {
   QrCode,
   RotateCcw,
   Search,
+  Share2,
+  Sparkles,
   Users,
   Volume2,
   VolumeX,
@@ -58,6 +60,9 @@ export function DashboardClient({ slug }: { slug: string }) {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [sharedLink, setSharedLink] = useState(false);
+  const [seedingDemo, setSeedingDemo] = useState(false);
+  const [acknowledgedTicketId, setAcknowledgedTicketId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
@@ -195,6 +200,10 @@ export function DashboardClient({ slug }: { slug: string }) {
           }
         }
       )
+      .on('broadcast', { event: 'guest_on_the_way' }, ({ payload }) => {
+        const tid = (payload as { ticketId?: string } | null)?.ticketId;
+        if (tid) setAcknowledgedTicketId(tid);
+      })
       .subscribe((status) => {
         setRealtimeStatus(status === 'SUBSCRIBED' ? 'SYNCED' : 'CONNECTING');
       });
@@ -488,6 +497,42 @@ export function DashboardClient({ slug }: { slug: string }) {
     await supabase.from('queuelet_tickets').delete().eq('id', ticket.id);
   }, []);
 
+  const handleSeedDemoGuests = useCallback(async () => {
+    if (!business || seedingDemo) return;
+    setSeedingDemo(true);
+    try {
+      const supabase = getSupabaseClient();
+      const samples = [
+        { p_customer_name: 'Bilal Ahmed', p_note: '4 people · Karak Chai', p_source: 'qr' as const },
+        { p_customer_name: 'Ayesha Siddiqui', p_note: '2 people · Window table', p_source: 'manual' as const },
+        { p_customer_name: 'Hamza Tariq', p_note: '1 person', p_source: 'walk-in' as const },
+      ];
+      const inserted: Ticket[] = [];
+      for (const sample of samples) {
+        const { data } = await supabase.rpc('create_queuelet_ticket', {
+          p_business_id: business.id,
+          p_customer_name: sample.p_customer_name,
+          p_note: sample.p_note,
+          p_source: sample.p_source,
+        });
+        if (data) {
+          inserted.push(data as Ticket);
+        }
+      }
+      if (inserted.length > 0) {
+        setTickets((prev) => {
+          const merged = [...prev];
+          for (const row of inserted) {
+            if (!merged.some((t) => t.id === row.id)) merged.push(row);
+          }
+          return merged.sort((a, b) => a.ticket_number - b.ticket_number);
+        });
+      }
+    } finally {
+      setSeedingDemo(false);
+    }
+  }, [business, seedingDemo]);
+
   // Keyboard shortcuts (Space, P, Q, N)
   useEffect(() => {
     if (!business) return;
@@ -570,6 +615,30 @@ export function DashboardClient({ slug }: { slug: string }) {
       await navigator.clipboard.writeText(business.join_code);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 1600);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
+
+  async function handleShareQueue() {
+    if (!business) return;
+    const shareText = `Join the live queue at ${business.name} (no app needed) or enter code ${business.join_code}:`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${business.name} — Live Queue`,
+          text: shareText,
+          url: joinUrl,
+        });
+        return;
+      } catch {
+        // Fall through to clipboard fallback if cancelled or unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${shareText} ${joinUrl}`);
+      setSharedLink(true);
+      setTimeout(() => setSharedLink(false), 1800);
     } catch {
       // Ignore clipboard failure
     }
@@ -778,11 +847,18 @@ export function DashboardClient({ slug }: { slug: string }) {
           <div className="space-y-6">
             {/* Now Serving Faceplate */}
             <section className="tactile-card overflow-hidden rounded-[6px] px-6 pb-4 pt-5">
-              <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--border-accent)] bg-[var(--bg-accent-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-accent)]" />
-                  Now Serving
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--border-accent)] bg-[var(--bg-accent-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-accent)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-accent)]" />
+                    Now Serving
+                  </span>
+                  {nowServing && acknowledgedTicketId === nowServing.id && (
+                    <span className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--border-mint)] bg-[var(--bg-mint-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-mint)]">
+                      On the way ✓
+                    </span>
+                  )}
+                </div>
 
                 {/* Recessed LCD Timer Well */}
                 <span className="rounded-[3px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--text-ink)]">
@@ -988,6 +1064,17 @@ export function DashboardClient({ slug }: { slug: string }) {
                           <span>Open customer tab</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
+                        {tickets.length === 0 && (
+                          <button
+                            type="button"
+                            disabled={seedingDemo}
+                            onClick={handleSeedDemoGuests}
+                            className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-4 py-2 text-[12px] font-semibold text-[var(--text-ink)] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Sparkles className="h-3.5 w-3.5 text-[var(--text-accent)]" />
+                            <span>{seedingDemo ? 'Loading…' : 'Load 3 Demo Guests'}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setAddModalOpen(true)}
@@ -1176,18 +1263,38 @@ export function DashboardClient({ slug }: { slug: string }) {
                   <QRViewfinder value={joinUrl} size={180} />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
-                >
-                  <span className="truncate">/j/{business.slug}</span>
-                  {copiedLink ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-mint)]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                </button>
+                <div className="flex w-full items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="inline-flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--text-stone)] hover:text-[var(--text-ink)] cursor-pointer"
+                  >
+                    <span className="truncate">/j/{business.slug}</span>
+                    {copiedLink ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text-mint)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShareQueue}
+                    title="Share queue invite"
+                    className="tactile-btn inline-flex shrink-0 items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-ink)] cursor-pointer"
+                  >
+                    {sharedLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--text-mint)]" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-3.5 w-3.5 text-[var(--text-accent)]" />
+                        <span>Share</span>
+                      </>
+                    )}
+                  </button>
+                </div>
 
                 <div className="mt-3.5 grid w-full grid-cols-2 gap-2">
                   <Link
