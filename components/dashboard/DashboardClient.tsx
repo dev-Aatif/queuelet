@@ -8,6 +8,7 @@ import {
   ArrowUp,
   BellRing,
   Check,
+  Compass,
   Copy,
   ExternalLink,
   Pause,
@@ -39,6 +40,7 @@ import { Keycap } from '@/components/ui/Keycap';
 import { QRViewfinder } from '@/components/ui/QRViewfinder';
 import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 import { AddGuestModal } from '@/components/dashboard/AddGuestModal';
+import { DemoGuideStrip } from '@/components/dashboard/DemoGuideStrip';
 
 type ListTab = 'waiting' | 'served' | 'inactive';
 
@@ -63,6 +65,7 @@ export function DashboardClient({ slug }: { slug: string }) {
   const [sharedLink, setSharedLink] = useState(false);
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [acknowledgedTicketId, setAcknowledgedTicketId] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(true);
   const [busyAction, setBusyAction] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
@@ -636,7 +639,7 @@ export function DashboardClient({ slug }: { slug: string }) {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `${business.name} — Live Queue`,
+          title: `${business.name}, Live Queue`,
           text: shareText,
           url: joinUrl,
         });
@@ -703,6 +706,17 @@ export function DashboardClient({ slug }: { slug: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!showGuide && (
+              <button
+                type="button"
+                onClick={() => setShowGuide(true)}
+                className="tactile-btn inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5 text-[var(--text-accent)]" />
+                <span>Demo Guide</span>
+              </button>
+            )}
+
             <ThemeToggle />
 
             <button
@@ -772,7 +786,7 @@ export function DashboardClient({ slug }: { slug: string }) {
             <div className="flex items-center gap-2 text-[13px] font-medium">
               <span className="h-2 w-2 rounded-full bg-[var(--border-amber)]" />
               <span>
-                Queue paused — new QR and code check-ins are temporarily held.
+                Queue paused. New QR and code check-ins are temporarily held.
               </span>
             </div>
             <button
@@ -783,6 +797,15 @@ export function DashboardClient({ slug }: { slug: string }) {
               Resume
             </button>
           </div>
+        )}
+
+        {showGuide && (
+          <DemoGuideStrip
+            hasGuests={tickets.length > 0}
+            hasCalled={tickets.some((t) => t.status === 'called' || t.status === 'served')}
+            hasAcknowledged={acknowledgedTicketId !== null}
+            onDismiss={() => setShowGuide(false)}
+          />
         )}
 
         {/* Braun Instrument Strip: 4-Column Hairline Grid */}
