@@ -23,7 +23,7 @@ export function LivePill({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${styles}`}
+      className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${styles}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
       <span>{label}</span>

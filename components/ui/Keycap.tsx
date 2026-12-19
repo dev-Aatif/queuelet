@@ -12,11 +12,11 @@ export function Keycap({
       ? 'bg-black/20 text-white border-transparent'
       : variant === 'dark'
       ? 'bg-white/15 text-[var(--text-inverse)] border-transparent'
-      : 'bg-[var(--bg-paper)] text-[var(--text-stone)] border-[var(--border-tactile)] shadow-[0_1.5px_0_0_var(--border-tactile)]';
+      : 'bg-[var(--bg-paper)] text-[var(--text-stone)] border-[var(--border-tactile)]';
 
   return (
     <kbd
-      className={`inline-flex items-center justify-center rounded-[5px] border px-1.5 py-[1px] font-mono text-[10px] font-medium leading-tight ${variantStyles}`}
+      className={`inline-flex items-center justify-center rounded-[3px] border px-1.5 py-[1px] font-mono text-[10px] font-medium leading-tight ${variantStyles}`}
     >
       {children}
     </kbd>

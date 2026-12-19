@@ -1,10 +1,10 @@
 import React from 'react';
 
-export function LogoMark({ size = 30 }: { size?: number }) {
+export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
-      className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[#181715] border border-[var(--border-tactile)]"
+      className="inline-flex shrink-0 items-center justify-center rounded-[4px] bg-[#1C1C1A] border border-[var(--border-tactile)]"
       aria-hidden="true"
     >
       <svg
@@ -19,17 +19,17 @@ export function LogoMark({ size = 30 }: { size?: number }) {
           y="3.5"
           width="11"
           height="11"
-          rx="3"
-          stroke="#FDFCFA"
+          rx="1.5"
+          stroke="#F7F6F2"
           strokeWidth="1.9"
         />
         <path
           d="M10.5 11.5L15 15.5"
-          stroke="#FDFCFA"
+          stroke="#F7F6F2"
           strokeWidth="1.9"
-          strokeLinecap="round"
+          strokeLinecap="square"
         />
-        <circle cx="14.2" cy="4.2" r="2.2" fill="#E85D26" />
+        <circle cx="14.4" cy="4" r="2" fill="#E25822" />
       </svg>
     </span>
   );
