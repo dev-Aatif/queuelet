@@ -254,6 +254,32 @@ export function DashboardClient({
     };
   }, [business?.id]);
 
+  useEffect(() => {
+    if (!business?.id || !hasSupabaseEnv()) return;
+    const bizId = business.id;
+    const supabase = getSupabaseClient();
+
+    async function resync() {
+      if (document.visibilityState !== 'visible') return;
+      const [{ data: biz }, { data: tix }] = await Promise.all([
+        supabase.from('queuelet_businesses').select('*').eq('id', bizId).maybeSingle(),
+        supabase
+          .from('queuelet_tickets')
+          .select('*')
+          .eq('business_id', bizId)
+          .order('ticket_number', { ascending: true }),
+      ]);
+      if (biz) setBusiness(biz as Business);
+      if (tix) setTickets(tix as Ticket[]);
+    }
+
+    const handleVisibility = () => {
+      void resync();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [business?.id]);
+
   const waitingTickets = useMemo(
     () => tickets.filter((t) => t.status === 'waiting'),
     [tickets]

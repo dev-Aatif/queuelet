@@ -149,6 +149,45 @@ export function TicketViewClient({
     };
   }, [ticket?.business_id, ticketId]);
 
+  useEffect(() => {
+    if (!ticket?.business_id || !hasSupabaseEnv()) return;
+    const bizId = ticket.business_id;
+    const supabase = getSupabaseClient();
+
+    async function resync() {
+      if (document.visibilityState !== 'visible') return;
+      const { data: siblings } = await supabase
+        .from('queuelet_tickets')
+        .select('*')
+        .eq('business_id', bizId)
+        .order('ticket_number', { ascending: true });
+      if (!siblings) return;
+      const list = siblings as Ticket[];
+      setAllTickets(list);
+      const fresh = list.find((t) => t.id === ticketId);
+      if (fresh) {
+        const becameCalled = prevStatusRef.current !== 'called' && fresh.status === 'called';
+        const recalled =
+          fresh.status === 'called' &&
+          fresh.called_at !== null &&
+          prevCalledAtRef.current !== fresh.called_at;
+        if (becameCalled || recalled) {
+          void playCalledChime();
+          if (recalled) setAcknowledged(false);
+        }
+        prevStatusRef.current = fresh.status;
+        prevCalledAtRef.current = fresh.called_at;
+        setTicket(fresh);
+      }
+    }
+
+    const handleVisibility = () => {
+      void resync();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [ticket?.business_id, ticketId]);
+
   const waitingAheadCount = useMemo(() => {
     if (!ticket) return 0;
     return allTickets.filter(
