@@ -10,8 +10,16 @@ import type { BusinessCategory } from '@/lib/types';
 import { LogoMark } from '@/components/ui/LogoMark';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { MadeInPakistanFooter } from '@/components/ui/MadeInPakistanFooter';
 
-const CATEGORIES: BusinessCategory[] = ['Café', 'Restaurant', 'Clinic', 'Salon', 'Retail'];
+const CATEGORIES: BusinessCategory[] = [
+  'Café / Chai',
+  'Restaurant',
+  'Clinic',
+  'Salon / Barber',
+  'Bakery / Mart',
+];
+
 const TICKET_FORMATS: { label: string; prefix: string }[] = [
   { label: '#A-001', prefix: 'A' },
   { label: '#Q-001', prefix: 'Q' },
@@ -21,7 +29,7 @@ const TICKET_FORMATS: { label: string; prefix: string }[] = [
 export function OnboardingForm() {
   const router = useRouter();
   const [businessName, setBusinessName] = useState('');
-  const [category, setCategory] = useState<BusinessCategory>('Café');
+  const [category, setCategory] = useState<BusinessCategory>('Café / Chai');
   const [ticketPrefix, setTicketPrefix] = useState<string>('A');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +61,7 @@ export function OnboardingForm() {
     });
   }, []);
 
-  const effectiveName = businessName.trim() || 'Roast & Co. Coffee';
+  const effectiveName = businessName.trim() || 'Chai Khana';
   const previewSlug = useMemo(() => slugifyBusinessName(effectiveName), [effectiveName]);
   const previewCode = useMemo(() => toJoinCode(previewSlug), [previewSlug]);
 
@@ -71,7 +79,7 @@ export function OnboardingForm() {
 
     const cleanName = businessName.trim();
     if (!cleanName) {
-      setError('Please enter your restaurant or business name.');
+      setError('Please enter your restaurant, café, or clinic name.');
       return;
     }
 
@@ -113,7 +121,6 @@ export function OnboardingForm() {
           return;
         }
 
-        // Handle duplicate slug/join_code cleanly so demos never get blocked
         if (insertErr && insertErr.code === '23505') {
           const suffix = Math.random().toString(36).slice(2, 5);
           slug = `${baseSlug}-${suffix}`;
@@ -137,65 +144,63 @@ export function OnboardingForm() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-paper)]">
-      {/* Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-10">
-        <div className="flex items-center gap-3">
-          <LogoMark size={30} />
-          <span className="font-display text-[19px] font-bold tracking-tight text-[var(--text-ink)]">
-            Queuelet
-          </span>
-          <span className="rounded-[6px] bg-[var(--bg-inset)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-stone)]">
-            STEP 01 / 01
-          </span>
-        </div>
+      {/* Respectable Header Bar */}
+      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-3.5 sm:px-10">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <LogoMark size={30} />
+            <span className="font-display text-[19px] font-bold tracking-tight text-[var(--text-ink)]">
+              Queuelet
+            </span>
+            <span className="hidden h-4 w-[1px] bg-[var(--border-tactile)] sm:inline-block" />
+            <span className="hidden text-[13px] font-medium text-[var(--text-stone)] sm:inline">
+              Digital queues for local businesses
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/join"
-            className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
-          >
-            Join with code
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/join"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)]"
+            >
+              Join with code
+            </Link>
 
-          {userEmail ? (
-            <div className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1.5 text-[12px] text-[var(--text-stone)]">
-              <span className="max-w-[140px] truncate font-mono text-[11px]">{userEmail}</span>
+            {userEmail ? (
+              <div className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-3 py-1.5 text-[12px] text-[var(--text-stone)]">
+                <span className="max-w-[140px] truncate font-mono text-[11px]">{userEmail}</span>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  title="Sign out"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={handleSignOut}
-                title="Sign out"
-                className="text-[var(--text-muted)] hover:text-[var(--text-ink)] cursor-pointer"
+                onClick={() => setAuthOpen(true)}
+                className="tactile-btn rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                Sign in
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAuthOpen(true)}
-              className="tactile-btn rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-ink)] cursor-pointer"
-            >
-              Sign in
-            </button>
-          )}
+            )}
 
-          <ThemeToggle showLabels />
+            <ThemeToggle showLabels />
+          </div>
         </div>
       </header>
 
       {/* Center Stage */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4">
-        <div className="w-full max-w-[580px] rounded-[22px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-6 shadow-[var(--shadow-float)] sm:px-11 sm:py-9">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-accent-soft)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-accent)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--bg-accent)]" />
-            QUICK SETUP · 30 SECONDS
-          </div>
-
-          <h1 className="mt-4 font-display text-[32px] font-bold leading-tight tracking-tight text-[var(--text-ink)]">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[560px] rounded-[20px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-6 shadow-[var(--shadow-float)] sm:px-10 sm:py-9">
+          <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-[var(--text-ink)]">
             Name your space.
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--text-stone)]">
-            We&apos;ll spin up your live queue, counter QR, and manual join code instantly.
+            Spin up a live waiting line, counter QR, and manual join code — zero app download for customers.
           </p>
 
           <form onSubmit={handleLaunch} className="mt-6 space-y-5">
@@ -205,12 +210,12 @@ export function OnboardingForm() {
                   htmlFor="business-name"
                   className="text-[13px] font-semibold text-[var(--text-ink)]"
                 >
-                  Restaurant or business name
+                  Restaurant, café, or business name
                 </label>
                 <button
                   type="button"
                   onClick={() => {
-                    setBusinessName('Roast & Co. Coffee');
+                    setBusinessName('Chai Khana');
                     setError(null);
                   }}
                   className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-accent)] hover:underline cursor-pointer"
@@ -228,8 +233,8 @@ export function OnboardingForm() {
                   setBusinessName(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="Roast & Co. Coffee"
-                className="mt-1.5 h-[52px] w-full rounded-[10px] border-[1.5px] border-[var(--border-accent)] bg-[var(--bg-card)] px-4 text-[16px] font-semibold text-[var(--text-ink)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:outline-none"
+                placeholder="e.g. Chai Khana, Bundu Khan, Dr. Tariq Clinic"
+                className="mt-1.5 h-[50px] w-full rounded-[10px] border-[1.5px] border-[var(--border-accent)] bg-[var(--bg-paper)] px-4 text-[15px] font-semibold text-[var(--text-ink)] placeholder:font-normal placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
 
@@ -320,7 +325,7 @@ export function OnboardingForm() {
 
         {recentSlug && (
           <div className="mt-5 flex items-center gap-2 text-[13px] text-[var(--text-stone)]">
-            <span>Previous queue on this device:</span>
+            <span>Recent queue:</span>
             <Link
               href={`/dashboard/${recentSlug}`}
               className="rounded-md bg-[var(--bg-inset)] px-2.5 py-1 font-mono text-[12px] font-semibold text-[var(--text-ink)] hover:underline"
@@ -330,6 +335,8 @@ export function OnboardingForm() {
           </div>
         )}
       </main>
+
+      <MadeInPakistanFooter />
 
       <AuthModal
         open={authOpen}

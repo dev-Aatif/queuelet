@@ -116,7 +116,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@roastco.coffee"
+              placeholder="owner@chaikhana.pk"
               className="mt-1.5 h-11 w-full rounded-[10px] border border-[var(--border-tactile)] bg-[var(--bg-paper)] px-3.5 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-accent)] focus:outline-none"
             />
           </div>
